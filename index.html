@@ -16,8 +16,8 @@
   <meta name="theme-color" content="#002fa7">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="preload" href="./fonts/roboto-flex-display.woff2" as="font" type="font/woff2" crossorigin>
-  <script type="module" crossorigin src="./assets/index-D1x_lyFl.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DAbD9Odd.css">
+  <script type="module" crossorigin src="./assets/index-zogx0Pgl.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-JSwGCjhl.css">
 </head>
 <body>
 
@@ -40,6 +40,7 @@
       </div>
       <p data-t="desk.hint" class="hero-hint">Scroll down <br>and take my seat.</p>
     </div>
+    <button class="hour" type="button" aria-pressed="false" data-stop="intro" data-at="intro"><span data-t="desk.day" class="hour-day" aria-hidden="true">Day</span><svg viewBox="-6 -6 12 12" aria-hidden="true"><path/></svg><span data-t="desk.night" class="hour-night">Night</span></button>
     <div class="desk-all" data-stop="desk">
       <p data-t="desk.all" class="hero-hi">Pictures go in, objects come out.</p>
       <p data-t="desk.mine">The relief, the Rushmore, the keycaps, the keychains: I worked on all of them.</p>
@@ -76,6 +77,58 @@
       <a class="card-go" id="desk-graffiti-go" href="#/graffiti" aria-labelledby="desk-graffiti-go desk-graffiti"><span data-t="see">See how it was made</span></a>
     </article>
     <span class="tag" aria-hidden="true"></span>
+  </div>
+</section>
+<section class="works">
+  <div class="works-pin" data-nav="dark">
+    <article class="work work-relief" data-work="relief" data-at="work-relief">
+      <p class="word" lang="en" data-word="RELIEF" aria-hidden="true">RELIEF</p>
+      <canvas class="gl" role="img" aria-label="3D model, drag to turn it" data-aria="model"></canvas><p data-t="failed" class="gl-failed">The model did not load. Reload the page to try again.</p><p data-t="flat" class="gl-flat">The 3D model here needs WebGL, which this browser does not have switched on.</p>
+      <div class="cap">
+        <div class="cap-l"><h2 data-t="relief.name" id="show-relief">Relief</h2><p data-t="relief.lead">Upload a picture,<br>get a relief you can print.</p></div>
+        <div class="cap-r"><p data-t="relief.a">Change a setting and the relief rebuilds in the browser in a second or two, with the picture’s own colours laid back over the surface.</p><a class="card-go" id="show-relief-go" href="#/relief" aria-labelledby="show-relief-go show-relief"><span data-t="see">See how it was made</span></a></div>
+      </div>
+    </article>
+    <article class="work work-rushmore" data-work="rushmore" data-at="work-rushmore">
+      <p class="word" lang="en" data-word="RUSHMORE" aria-hidden="true">RUSHMORE</p>
+      <canvas class="gl" role="img" aria-label="3D model, drag to turn it" data-aria="model"></canvas><p data-t="failed" class="gl-failed">The model did not load. Reload the page to try again.</p><p data-t="flat" class="gl-flat">The 3D model here needs WebGL, which this browser does not have switched on.</p>
+      <div class="cap">
+        <div class="cap-l"><h2 data-t="rushmore.name" id="show-rushmore">Moving Mount Rushmore</h2><p data-t="rushmore.lead">Upload four portraits,<br>get a toy you can crank.</p></div>
+        <div class="cap-r"><p data-t="work.rushmore">Web page, backend, assembly service and agent flow, connected end to end by one person.</p><a class="card-go" id="show-rushmore-go" href="#/rushmore" aria-labelledby="show-rushmore-go show-rushmore"><span data-t="see">See how it was made</span></a></div>
+      </div>
+    </article>
+    <article class="work work-viewer" data-work="viewer" data-at="work-viewer">
+      <p class="word" lang="en" data-word="20°" aria-hidden="true">20°</p>
+      <canvas class="gl" role="img" aria-label="3D model, drag to turn it" data-aria="model"></canvas><p data-t="failed" class="gl-failed">The model did not load. Reload the page to try again.</p><p data-t="flat" class="gl-flat">The 3D model here needs WebGL, which this browser does not have switched on.</p>
+      <div class="cap">
+        <div class="cap-l"><h2 data-t="viewer.name" id="show-viewer">3D viewer</h2><p data-t="viewer.lead">My first task:<br>a field-of-view slider.</p></div>
+        <div class="cap-r"><p data-t="viewer.a">From 20° to 70° the subject keeps its size while the perspective gets stronger.</p><a class="card-go" id="show-viewer-go" href="#/viewer" aria-labelledby="show-viewer-go show-viewer"><span data-t="see">See how it was made</span></a></div>
+      </div>
+    </article>
+    <article class="work work-keycap" data-work="keycap" data-at="work-keycap">
+      <p class="word" lang="en" data-word="KEYCAP" aria-hidden="true">KEYCAP</p>
+      <canvas class="gl" role="img" aria-label="3D model, drag to turn it" data-aria="model"></canvas><p data-t="failed" class="gl-failed">The model did not load. Reload the page to try again.</p><p data-t="flat" class="gl-flat">The 3D model here needs WebGL, which this browser does not have switched on.</p>
+      <div class="cap">
+        <div class="cap-l"><h2 data-t="keycap.name" id="show-keycap">Keycap</h2><p data-t="keycap.lead">Turn any character<br>into a keycap you can press.</p></div>
+        <div class="cap-r"><p data-t="keycap.a">Generated in one piece, it would not fit a keyboard. Now only the head is generated and the base is a standard keycap. Fit went from 16% to 99.9%.</p><a class="card-go" id="show-keycap-go" href="#/keycap" aria-labelledby="show-keycap-go show-keycap"><span data-t="see">See how it was made</span></a></div>
+      </div>
+    </article>
+    <article class="work work-keychain" data-work="keychain" data-at="work-keychain">
+      <p class="word" lang="en" data-word="KEYCHAIN" aria-hidden="true">KEYCHAIN</p>
+      <canvas class="gl" role="img" aria-label="3D model, drag to turn it" data-aria="model"></canvas><p data-t="failed" class="gl-failed">The model did not load. Reload the page to try again.</p><p data-t="flat" class="gl-flat">The 3D model here needs WebGL, which this browser does not have switched on.</p>
+      <div class="cap">
+        <div class="cap-l"><h2 data-t="keychain.name" id="show-keychain">Pet keychain</h2><p data-t="keychain.lead">One photo of your pet<br>becomes a leather keychain.</p></div>
+        <div class="cap-r"><p data-t="keychain.a">The preview and the product use the same geometry. The one swinging on screen is the one that gets made.</p><a class="card-go" id="show-keychain-go" href="#/keychain" aria-labelledby="show-keychain-go show-keychain"><span data-t="see">See how it was made</span></a></div>
+      </div>
+    </article>
+    <article class="work work-graffiti" data-work="graffiti" data-at="work-graffiti">
+      <p class="word" lang="en" data-word="GRAFFITI" aria-hidden="true">GRAFFITI</p>
+      <canvas class="gl" role="img" aria-label="3D model, drag to turn it" data-aria="model"></canvas><p data-t="failed" class="gl-failed">The model did not load. Reload the page to try again.</p><p data-t="flat" class="gl-flat">The 3D model here needs WebGL, which this browser does not have switched on.</p>
+      <div class="cap">
+        <div class="cap-l"><h2 data-t="graffiti.name" id="show-graffiti">Mesh Graffiti</h2><p data-t="graffiti.lead">Pick a sticker,<br>put it on the suitcase.</p></div>
+        <div class="cap-r"><p data-t="graffiti.a">A small tool for putting pictures on 3D models. The stickers here are diagrams I drew for my own buildings.</p><a class="card-go" id="show-graffiti-go" href="#/graffiti" aria-labelledby="show-graffiti-go show-graffiti"><span data-t="see">See how it was made</span></a></div>
+      </div>
+    </article>
   </div>
 </section>
 <section class="stage hall" id="arch" data-stage="hall" data-nav="light">
