@@ -2,6 +2,7 @@
 import '@fontsource-variable/noto-sans-sc/wght.css'
 import './styles/base.css'
 import './styles/desk.css'
+import './styles/work.css'
 import './styles/hall.css'
 import './styles/cards.css'
 import './styles/arch.css'
@@ -17,6 +18,7 @@ import { createSub } from './sub/shell.js'
 import { createBar } from './ui/bar.js'
 import { lang, remember, saved, setLang } from './ui/lang.js'
 import { forget } from './ui/word.js'
+import { createWork } from './work/index.js'
 
 const $ = s => document.querySelector(s)
 
@@ -31,16 +33,16 @@ export function start({ desk, hall, arch, about }, { only } = {}) {
   // On a phone the browser's own bar comes and goes while the page scrolls. The page is laid out for the height that is always there, or it would jump each time.
   const tall = document.createElement('div'); tall.className = 'tall'; document.body.append(tall)
   const size = () => ({ vw: document.documentElement.clientWidth, vh: tall.offsetHeight, gut: parseFloat(getComputedStyle(nav).paddingLeft), phone: is(PHONE), low: is(LOW) })
-  let table = null, rooms = null
+  let table = null, shows = null, rooms = null
   const site = {
     engine, steps, lenis, lang, size, only,
-    card: id => table?.card(id) ?? rooms?.card(id) ?? null, dive: on => { table?.dive(on); rooms?.dive(on) },
+    card: id => shows?.card(id) ?? table?.card(id) ?? rooms?.card(id) ?? null, dive: on => { table?.dive(on); shows?.dive(on); rooms?.dive(on) },
     /** The home page is somewhere else at once, while a project page covers it. */
     goTo({ at, past = 0 }) { steps.go(at, { instant: true, past }); for (const p of parts) p.frame(steps.y, 0) },
   }
   const sub = site.sub = createSub($('dialog.sub'), site)
-  table = desk?.createDesk(site) ?? null; rooms = hall?.createHall(site) ?? null
-  const parts = [table, rooms, arch?.createArch(site), about?.createAbout(site)].filter(Boolean)
+  table = desk?.createDesk(site) ?? null; shows = createWork(site); rooms = hall?.createHall(site) ?? null
+  const parts = [table, shows, rooms, arch?.createArch(site), about?.createAbout(site)].filter(Boolean)
 
   let was = null
   function measure() {
@@ -63,13 +65,17 @@ export function start({ desk, hall, arch, about }, { only } = {}) {
     if (id) steps.go(id, { time: calm ? undefined : 1.6 }); else to?.scrollIntoView()
     if (!e.detail && to && name !== 'top') { to.tabIndex = -1; to.focus({ preventScroll: true }) } // with the keyboard, the next Tab goes on from there
   })
-  // What gets the focus comes into the picture: the camera flies to the card, the deck turns to the sheet.
+  // What gets the focus comes into the picture: the camera flies to the card, the deck turns to the sheet. The browser has jumped there already, so the page first goes back to where it was.
+  const here = { y: 0, at: null }
   $('main').addEventListener('focusin', e => {
-    const at = e.target.matches(':focus-visible') && e.target.closest('[data-at]')?.dataset.at.split(' ')
-    if (at && !at.includes(steps.at) && stopOf(at[0])) steps.go(at[0])
+    const at = e.target.matches(':focus-visible') && e.target.closest('[data-at]')?.dataset.at.split(' '), s = at && steps.stops.find(s => s.id === stopOf(at[0]))
+    if (!s || at.includes(here.at) || (at.includes(steps.at) && (s.end > s.y || s === steps.stops.at(-1)))) return // where the page scrolls freely, the browser has found the right place
+    if (!steps.moving) scrollTo(0, here.y)
+    steps.go(s.id)
   })
   // And it does not stay behind when the page moves on, or Enter would open what is no longer there; nor on a card that Tab had asked for, when the camera turned back half way. With the arrow keys it goes along, else it is let go.
   function follow(id, keys) {
+    shows?.turn(id)
     const el = document.activeElement, from = $('main').contains(el) && el.closest('[data-at], [data-stop]'), names = e => (e.dataset.at ?? e.dataset.stop).split(' ')
     if (!from || names(from).includes(id)) return
     const to = keys && $(`[data-at~="${id}"], [data-stop="${id}"]`), links = to ? to.querySelectorAll('a') : []
@@ -111,7 +117,7 @@ export function start({ desk, hall, arch, about }, { only } = {}) {
     requestAnimationFrame(tick) // first of all, so that a fault in one part does not stop the page for good
     const dt = Math.min(0.1, (now - last) / 1000); last = now
     lenis?.raf(now)
-    const home = steps.frame(dt), top = sub.frame(now, dt)
+    const home = here.y = steps.frame(dt), top = sub.frame(now, dt); here.at = steps.at
     if (!sub.covers) { for (const p of parts) p.frame(home, dt); bar() }
     // Once things have come to rest, the place is noted for a reload. A phone may throw the page away in the background, without a word.
     if (Math.abs((top ?? home) - seen) > 0.5) { seen = top ?? home; still = 0 } else if (still < 0.3 && (still += dt) >= 0.3 && !steps.moving) sub.sign()

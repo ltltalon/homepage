@@ -67,7 +67,7 @@ function VIEWS() {
  * `upright`: what is different on an upright screen.
  */
 export const STOPS = [
-  { id: 'arch', len: 0, time: 2.4, look: [(OUT.left + OUT.right) / 2, 60, 0], az: 0, el: 0, fov: 20 }, // seen straight on from the height of a visitor upstairs, so that all that is plumb stays plumb: flight.js
+  { id: 'arch', len: 0, time: 1.5, look: [(OUT.left + OUT.right) / 2, 60, 0], az: 0, el: 0, fov: 20 }, // seen straight on from the height of a visitor upstairs, so that all that is plumb stays plumb: flight.js
   ...ROOMS.map((r, k) => ({
     id: 'hall-' + r.id, room: r, len: k === 0 ? 1.4 : k === 4 ? 1.8 : 1, time: k === 0 ? 2.2 : k === 4 ? 2.8 : 1.45, // the fifth is one floor down: by lift
     look: [4, 17, 0], w: 72, h: 46, az: 0, el: 13, fov: 40, ...r.view,

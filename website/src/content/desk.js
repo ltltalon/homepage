@@ -7,6 +7,8 @@ export default {
     '3D 产品研发工程师，在 Meshy。<br>全栈，侧重图形前端：<br>React Three Fiber、three.js、WebGL。',
     '3D product engineer at Meshy.<br>Full-stack, front-end first:<br>React Three Fiber, three.js, WebGL.',
   ],
+  day: ['白天', 'Day'],
+  night: ['夜晚', 'Night'],
   hint: ['往下滚，<br>坐到我的位置上。', 'Scroll down <br>and take my seat.'],
   all: ['图片进去，实物出来。', 'Pictures go in, objects come out.'],
   mine: ['浮雕、总统山、键帽和钥匙扣，我都参与做过。', 'The relief, the Rushmore, the keycaps, the keychains: I worked on all of them.'],

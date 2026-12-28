@@ -1,10 +1,9 @@
 // The page of drawings for one building.
 import { WORKS, EXHIBITION, nameOf } from '../content/works.js'
 import { facts, title } from '../arch/page.js'
-import { calm } from '../gl/engine.js'
 import { img, pair, plain, t } from '../lib/html.js'
 import { keeper } from '../lib/keep.js'
-import { createRise, createTurn } from './drawings.move.js'
+import { createHang, createRise, createTurn } from './drawings.move.js'
 import './drawings.css'
 
 const of = id => WORKS.find(w => w.id === id)
@@ -40,33 +39,7 @@ const warm = id => keep(id, async () => {
   return pics // as long as somebody holds them, they stay decoded
 }).catch(() => {}) // the page asks for its pictures itself
 
-let typed = false // the way to this page was the Enter key
-
 export default {
-  colors: id => ({ bg: of(id).c, fg: of(id).i }),
   html, warm,
-  mount(root, site) {
-    const { id, nav } = root.querySelector('.dt-head').dataset, next = after(id).id
-    // The top bar has the ink of this page from the first frame on, instead of fading into it.
-    const bar = root.querySelector('.sub-bar'), fade = on => { for (const el of bar.children) el.style.transition = on }
-    fade('none'); bar.dataset.mark = bar.dataset.menu = nav
-    requestAnimationFrame(() => requestAnimationFrame(() => fade('')))
-    if (typed) { typed = false; root.querySelector('.sub-close').focus({ preventScroll: true }) } // the link that had the focus went with the old page
-    // The page was opened in the exhibition or from the sheets. Whichever it was goes along to the next building, and that is where closing leads back to.
-    const room = site.steps.at?.startsWith('hall-') ? 'hall-' : '', follow = id => site.goTo({ at: room + id })
-    if (calm) { root.querySelector('.dt-next').addEventListener('click', e => { typed = !e.detail; follow(next) }); return {} }
-    const rise = createRise(root, id), turn = createTurn(root, { next, print: html, warm, arrive })
-    return {
-      measure(size) { rise.measure(size); turn.measure(size) },
-      frame(y, dt) { rise.frame(); turn.frame(y, dt) },
-      destroy: () => turn.destroy(),
-    }
-
-    /** The page changes as if the next card, or the next sheet, had been clicked. */
-    function arrive(id, key) {
-      typed = !!key; follow(id)
-      document.querySelector(room ? `.card[data-stop="hall-${id}"] a` : `.sheet[data-work="${id}"] .sp-title a`)?.click()
-      if (location.hash !== '#/' + id) location.hash = '#/' + id
-    }
-  },
+  moves: { rise: createRise, hang: createHang, turn: createTurn },
 }

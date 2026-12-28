@@ -1,6 +1,7 @@
 // Every line of text on the site, as [中文, English]. One file per part, so each can be edited on its own.
 import site from './site.js'
 import desk from './desk.js'
+import work from './work.js'
 import relief from './relief.js'
 import rushmore from './rushmore.js'
 import viewer from './viewer.js'
@@ -13,7 +14,7 @@ import arch from './arch.js'
 import about from './about.js'
 
 export const MAIL = 'ltltalon0716@gmail.com'
-export const C = { ...site, desk, relief, rushmore, viewer, keycap, keychain, graffiti, hall, sandbox, arch, about }
+export const C = { ...site, desk, work, relief, rushmore, viewer, keycap, keychain, graffiti, hall, sandbox, arch, about }
 
 export const get = (path, lang) => {
   const leaf = path.split('.').reduce((o, k) => o?.[k], C)

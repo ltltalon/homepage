@@ -1,5 +1,6 @@
 // The draughtsman's lamp, clamped to the back edge of the desk. Two arms of paired rods, held in balance by springs, so that the head stays level wherever one leaves it.
-// Its bulb is where kit.js has the light of the evening. A touch makes it nod; the springs go on trembling for a while, and at night the light nods with it.
+// A touch makes it nod; the springs go on trembling for a while, and at night the light nods with it. It also turns day into night, and back.
+// When it gets dark it lifts its head, and then it looks where the visitor looks: `pose` in ../rig.js. The light of kit.js goes along with the bulb.
 import * as THREE from 'three'
 import { along, bar, brick, feel, part, peg, puppet, set, shaded, spring, spun, ware, whole, wire } from '../craft.js'
 
@@ -33,7 +34,7 @@ function shade() {
   return { skin, lining }
 }
 
-export default async ({ renderer, kit, calm }) => {
+export default async ({ renderer, kit, calm, hours, place }) => {
   /* ---------- parts ---------- */
   const deg = THREE.MathUtils.degToRad(TURN), clamp = [
     part(brick(0.5, 0.055, 0.66, 0.014, [4, 1, 4]), { ...enamel, at: [0, 0.03, -0.04] }), part(brick(0.36, 0.86, 0.06, 0.014), { ...enamel, at: [0, -0.375, -0.35] }), part(brick(0.36, 0.06, 0.5, 0.014), { ...enamel, at: [0, -0.78, -0.13] }),
@@ -79,24 +80,35 @@ export default async ({ renderer, kit, calm }) => {
 
   /* ---------- how it moves ---------- */
   const low = spring(1.25, 0.2), high = spring(1.7, 0.2), nod = spring(2.5, 0.17), yaw = spring(1.35, 0.24), buzz = spring(11, 0.035), dim = spring(7, 0.3), springs = [low, high, nod, yaw, buzz, dim]
+  const stance = [1.1, 1, 1.15, 0.95, 1.25].map(f => spring(f, 0.72)) // the joints as they are meant to stand, in the order of `pose`; what trembles comes on top
   const at = (name, p, a = 0) => { const n = N(name); n.position.set(p[0], p[1], 0); n.rotation.z = a }
   function coilAt(name, from, to, shake) { const v = sub(to, from), n = N(name); n.position.set(from[0], from[1], 0); n.scale.y = Math.hypot(...v); n.rotation.set(shake * 0.05, 0, Math.atan2(v[1], v[0]) - Math.PI / 2 + shake * 0.028) }
   function stand() {
-    const elbow = add(BASE, turned(up, low.x)), head = add(elbow, turned(out, high.x))
-    at('low1', BASE, low.x); at('low2', far, low.x); at('elbow', elbow); at('high1', elbow, high.x); at('high2', add(elbow, OFF), high.x); at('joint', head); at('head', head, nod.x)
-    const s1 = add(add(BASE, PAIR), turned(sub(S1[1], far), low.x)), s2 = add(elbow, turned(sub(S2[1], ELBOW), high.x))
+    const [l, h, n, y, side] = stance.map(s => s.x), low1 = low.x + l, high1 = high.x + h
+    const elbow = add(BASE, turned(up, low1)), head = add(elbow, turned(out, high1))
+    at('low1', BASE, low1); at('low2', far, low1); at('elbow', elbow); at('high1', elbow, high1); at('high2', add(elbow, OFF), high1); at('joint', head); at('head', head, nod.x + n); N('head').rotation.y = side
+    const s1 = add(add(BASE, PAIR), turned(sub(S1[1], far), low1)), s2 = add(elbow, turned(sub(S2[1], ELBOW), high1))
     coilAt('coil1', S1[0], s1, buzz.x); coilAt('coil2', add(elbow, sub(S2[0], ELBOW)), s2, -buzz.x)
-    doll.mesh.rotation.y = deg + yaw.x; doll.follow()
+    doll.mesh.rotation.y = deg + yaw.x + y; doll.follow()
   }
-  stand()
-  // by night the light goes where the head looks. It stays where it is and only turns.
-  const from = kit.lamp.position.clone(), aim = kit.lamp.target.position.clone().sub(from), across = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), deg), way = new THREE.Vector3()
 
-  let side = 1, moving = false
-  const hit = [feel('head', [1.75, 1.6, 1.75], [-0.68, 4.1, 1.25]), feel('arm', [0.8, 3.9, 0.8], [0.05, 2, -0.35]), feel('arm', [0.7, 1.4, 1.3], [-0.2, 4, 0.3])]
+  /* ---------- its light ---------- */
+  // where the bulb is and which way it shines, as the arms are meant to stand. The light of kit.js looks a little further to the left than the shade does; that is kept
+  const UP = THREE.Object3D.DEFAULT_UP, bulb = new THREE.Vector3(), way = new THREE.Vector3(), way0 = new THREE.Vector3(), across = new THREE.Vector3(), home = kit.lamp.position.clone(), shift = new THREE.Vector3(), aim = kit.lamp.target.position.clone().sub(home), long = aim.length(), glowAt = kit.glow.position.clone().sub(home)
+  function look() {
+    const [l, h, n, y, side] = stance.map(s => s.x), head = add(add(BASE, turned(up, l)), turned(out, h)), [bx, by] = turned(sub(BULB, HEAD), n), [ax, ay] = turned(AXIS, n)
+    bulb.set(head[0] + bx * Math.cos(side), head[1] + by, -bx * Math.sin(side)); halo.object.position.set(bulb.x + ax * 0.2 * Math.cos(side), bulb.y + ay * 0.2, -ax * 0.2 * Math.sin(side))
+    bulb.applyAxisAngle(UP, deg + y).add(foot); way.set(ax * Math.cos(side), ay, -ax * Math.sin(side)).applyAxisAngle(UP, deg + y).normalize()
+    across.set(0, 0, 1).applyAxisAngle(UP, deg + y)
+  }
+  const foot = new THREE.Vector3(...FOOT).add(new THREE.Vector3(...place.at)), hit = [feel('head', [1.75, 1.6, 1.75], [-0.68, 4.1, 1.25]), feel('arm', [0.8, 3.9, 0.8], [0.05, 2, -0.35]), feel('arm', [0.7, 1.4, 1.3], [-0.2, 4, 0.3])], hit0 = hit[0].position.clone()
+  stand(); look(); way0.copy(way); shift.subVectors(home, bulb); aim.normalize().sub(way0)
+
+  let side = 1, moving = false, last = null
   return {
     object, hit,
-    tap() {
+    tap(_, st) {
+      if (!st.ending) hours.press()
       if (calm) return true
       // once more while it is still going makes it go further, within reason
       const push = (s, v) => { s.v = THREE.MathUtils.clamp(s.v + v, -Math.abs(v) * 1.7, Math.abs(v) * 1.7) }
@@ -104,13 +116,21 @@ export default async ({ renderer, kit, calm }) => {
       return moving = true
     },
     update(st) {
-      const n = st.night, still = !moving
-      if (moving) { const dt = Math.min(st.dt, 1 / 30); for (const s of springs) s.step(dt); stand(); moving = !springs.every(s => s.still) }
+      const cut = calm || last !== !!st.ending; last = !!st.ending
+      stance.forEach((s, i) => { const to = st.pose[i] * st.awake; if (Math.abs(to - s.to) > 1e-5) { s.to = to; moving = true } if (cut && s.x !== s.to) { s.x = s.to; s.v = 0; moving = true } })
+      const n = st.lamp, still = !moving
+      if (moving) {
+        const dt = Math.min(st.dt, 1 / 30); for (const s of springs) s.step(dt); for (const s of stance) s.step(dt)
+        moving = ![...springs, ...stance].every(s => s.still); if (!moving) for (const s of stance) s.x = s.to
+        stand(); look(); hit[0].position.copy(hit0).add(bulb).add(shift).sub(home)
+      }
+      st.turning = stance.some(s => !s.still) // what is lit is not what it will be: ui/ink.js waits for that
       const k = Math.max(0, 1 + Math.min(0, dim.x) * 0.9)
       glow[0].setRGB(1, 0.72, 0.42).multiplyScalar(n * n * 2.6 * k); glow[1].setRGB(1, 0.86, 0.62).multiplyScalar(n * n * 9 * k); halo.set(n * n * k)
-      if (n > 0) {
-        kit.lamp.intensity *= k; kit.glow && (kit.glow.intensity *= k)
-        way.copy(aim).applyAxisAngle(across, nod.x + high.x * 0.4).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw.x); kit.lamp.target.position.copy(from).add(way)
+      if (st.night > 0) {
+        kit.lamp.intensity *= k
+        const { lamp } = kit; lamp.position.copy(bulb).add(shift); kit.glow.position.copy(lamp.position).add(glowAt).addScaledVector(way, 0.58).addScaledVector(way0, -0.58)
+        lamp.target.position.copy(way).add(aim).applyAxisAngle(across, nod.x + high.x * 0.4).applyAxisAngle(UP, yaw.x).multiplyScalar(long).add(lamp.position)
       }
       return !still
     },

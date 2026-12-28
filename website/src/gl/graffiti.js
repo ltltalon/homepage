@@ -33,8 +33,8 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   const view = { w: 1, h: 1, k: 100, d: 20, x: 0, y: 0, yaw: YAW, last: YAW, el: EL, spin: 0, goal: null, wide: true }
   const front = { d: 10, k: 100 } // the plane a sticker hangs in while it is in the hand
   function arrange(st) {
-    const { w, h, floor: cap } = st, up = 54
-    const wide = !st.portrait, paper = sheet.use(wide ? 'tall' : 'wide'), { w: sw, h: sh } = sheet.now
+    const { w, h, floor: cap } = st, up = 54 + (st.show && !st.low ? 20 * (1 - st.show.dive) : 0) // on the home page it stays clear of the menu
+    const wide = !st.portrait, paper = sheet.use(!wide ? 'wide' : st.show ? 'short' : 'tall'), { w: sw, h: sh } = sheet.now
     let room, k, x, y
     if (wide) {
       const right = Math.max(18, w * 0.022) + 62 // clear of the language button
@@ -164,6 +164,7 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   function tear(s) { stuck.off(s.id); home(s); rank(); told() }
   /** Makes the picture agree with the list, after an undo or when the page opens. */
   function follow(soft = true) {
+    queue = []
     for (const s of all.values()) {
       const p = stuck.find(s.id)
       if (!p) { if (s.where !== 'sheet') home(s); continue }
@@ -196,9 +197,22 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   /** A tap, or Enter, on a sticker of the sheet. */
   function send(s) {
     const place = spot(s, sizes.get(s.id) ?? 1)
-    s.move(body); fly(s, 0.42, 0.9); onto(s, place); shone = null; s.lift = 0; s.grab = [0, 0]; s.dirty = true
-    stuck.put({ id: s.id, ...place }); rank(); s.mesh.renderOrder = 60; pick(s); told()
+    bring(s, place); stuck.put({ id: s.id, ...place }); rank(); s.mesh.renderOrder = 60; pick(s); told()
     s.land = calm ? 0 : 0.36
+  }
+  function bring(s, place) { s.move(body); fly(s, 0.42, 0.9); onto(s, place); shone = null; s.lift = 0; s.grab = [0, 0]; s.dirty = true }
+
+  /* On the home page (`st.show`, work/stage.js) what is on the front of the case starts on the paper, and goes over by itself, one after the other. The list knows nothing of it: there it has been on the case all the time. */
+  let queue = []
+  function begin() {
+    queue = stuck.list.filter(p => p.side > 0).map(p => all.get(p.id))
+    for (const s of queue) { home(s); s.blend = null; s.mesh.renderOrder = 23 }
+  }
+  function perform({ t, fresh }) {
+    if (fresh && !calm) begin()
+    if (!queue.length || t < 0.3 + (stuck.list.filter(p => p.side > 0).length - queue.length) * 0.26) return
+    const s = queue.shift()
+    bring(s, stuck.find(s.id)); rank(); s.mesh.renderOrder = 60; s.land = 0.36
   }
   const sizes = new Map() // the size each was last given
 
@@ -308,11 +322,12 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   }
   function down(e) {
     if (e.button || fingers.size > 1) return
+    if (queue.length) follow()
     const [x, y] = place(e), f = { x, y, x0: x, y0: y, far: 0, touch: e.pointerType !== 'mouse', id: e.pointerId }
     fingers.set(e.pointerId, f)
     if (fingers.size === 2) return two()
     const hit = find(x, y, f.touch)
-    if (hit.kind === 'corner') { const { s } = hit, r = s.reach(corner.a), g = local(s.at.side, ...corner.at); Object.assign(hand, { mode: 'peel', s, grip: { map: g, long: (r.far + s.reach(corner.a + Math.PI).far) * s.at.size } }); s.curl.goal = null }
+    if (hit.kind === 'corner') { if (stage.state.show) stage.state.show.own = 1; const { s } = hit, r = s.reach(corner.a), g = local(s.at.side, ...corner.at); Object.assign(hand, { mode: 'peel', s, grip: { map: g, long: (r.far + s.reach(corner.a + Math.PI).far) * s.at.size } }); s.curl.goal = null }
     else if (hit.s) Object.assign(hand, { mode: 'touch', s: hit.s, g: hit.g })
     else hand.mode = hit.kind === 'paper' ? 'paper' : 'turn'
   }
@@ -321,10 +336,12 @@ export const buildGraffiti = () => async ({ env, stage }) => {
     if (!f) { if (e.pointerType === 'mouse') over = place(e); return }
     const [x, y] = place(e), dx = x - f.x, dy = y - f.y
     f.x = x; f.y = y; f.far += Math.abs(dx) + Math.abs(dy)
+    const own = f.touch ? stage.state.show?.own ?? 1 : 1 // on the home page a finger may be turning the page instead (work/index.js)
+    if (own < 0) return let_go()
     if (hand.mode === 'turn' && fingers.size === 1) {
       view.yaw += dx * 0.0085; view.goal = null
       if (!f.touch) view.el = clamp(view.el + dy * 0.004, 0.02, 0.8)
-    } else if (hand.mode === 'touch' && f.far > (f.touch ? 7 : 4)) take(hand.s, hand.g, [f.x0, f.y0])
+    } else if (hand.mode === 'touch' && own && f.far > (f.touch ? 7 : 4)) take(hand.s, hand.g, [f.x0, f.y0])
     else if (hand.mode === 'twist') twist(f)
     else if (hand.mode === 'peel') peel(f)
   }
@@ -351,7 +368,7 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   listen(stage.canvas, 'pointerdown', down); listen(stage.canvas, 'pointermove', moved); listen(stage.canvas, 'pointerup', up_); listen(stage.canvas, 'pointercancel', up_)
   listen(stage.canvas, 'lostpointercapture', up_); listen(stage.canvas, 'pointerleave', () => { over = null }); listen(window, 'blur', let_go)
   // a finger on a sticker moves the sticker, not the page
-  listen(stage.canvas, 'touchstart', e => { if (e.cancelable && hand.mode && hand.mode !== 'turn' && hand.mode !== 'paper') e.preventDefault() }, { passive: false })
+  listen(stage.canvas, 'touchstart', e => { if (e.cancelable && hand.mode && hand.mode !== 'turn' && hand.mode !== 'paper' && !(stage.state.show && hand.mode === 'touch')) e.preventDefault() }, { passive: false })
 
   /* ---------- buttons on the page ---------- */
 
@@ -380,7 +397,8 @@ export const buildGraffiti = () => async ({ env, stage }) => {
       listen(b, 'keydown', e => { if (key(s, e)) { e.preventDefault(); e.stopPropagation() } })
     }
   }
-  listen(window, 'keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && on) { e.preventDefault(); undo() } })
+  // The home page has a case of its own, with the same stickers on it (work/): while the project's page lies on top, the key is meant for that one.
+  listen(window, 'keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && on && !stage.state.show?.under) { e.preventDefault(); undo() } })
   /** Turns the case so that a sticker can be seen, and picks it. */
   function show(s) {
     s.focus = true
@@ -404,7 +422,7 @@ export const buildGraffiti = () => async ({ env, stage }) => {
 
   /* ---------- every frame ---------- */
 
-  let turned = YAW, shone = null, on = false, seen = -1
+  let turned = YAW, shone = null, on = false, seen = -1, dived = 0
   if (stage.state.w > 1) arrange(stage.state)
   follow(false); for (const s of all.values()) { s.blend = null; if (s.where === 'sheet') s.mesh.renderOrder = 23 }
 
@@ -412,6 +430,7 @@ export const buildGraffiti = () => async ({ env, stage }) => {
     const dt = st.dt
     on = st.enter > 0.5 && st.leave < 0.5
     if (seen !== stuck.version) { seen = stuck.version; if (!hand.s) follow(false) }
+    if (st.show) { perform(st.show); if (st.show.dive !== dived) { dived = st.show.dive; arrange(st) } }
     /* the case */
     if (view.goal !== null) { view.yaw = calm ? view.goal : damp(view.yaw, view.goal, 6, dt); if (Math.abs(view.goal - view.yaw) < 1e-3) view.goal = null }
     if (hand.mode === 'turn') view.spin = damp(view.spin, (view.yaw - view.last) / Math.max(dt, 1e-3), 22, dt) // how fast it goes when it is let go
@@ -473,6 +492,7 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   return {
     scene, camera, update,
     resize: arrange,
+    holds: () => hand.mode === 'touch' || hand.mode === 'carry' || hand.mode === 'peel',
     leave() { over = null },
     dispose() {
       shut.abort(); for (const s of [...all.values(), ...lines]) s.dispose()

@@ -1,0 +1,22 @@
+/* The six projects between the room and the exhibition: one screen each, laid over one another by work/deck.js. Words and stage are placed as on the first screen of a project's page: base.css. */
+.works { position: relative; height: 700vh; height: 700svh; background: var(--page); }
+.works-pin { position: sticky; top: 0; height: 100vh; height: 100svh; }
+.work { position: absolute; inset: 0; background: var(--bg); color: var(--fg); box-shadow: 0 30vh var(--bg); opacity: 0; pointer-events: none; } /* the shadow is what a phone shows of it once its own bar is gone */
+.work.on { opacity: 1; pointer-events: auto; }
+.work:not(.on) a { pointer-events: none; }
+.work .word { transform-origin: 0 0; }
+.work .gl { touch-action: none; -webkit-user-select: none; user-select: none; }
+.work-plain { --bg: var(--page); bottom: auto; height: 100vh; height: 100lvh; }
+.work-relief { --bg: #cbd5e1; --word: #1f44a8; --fg: #12296a; }
+.work-rushmore { --bg: #dcae45; --word: #0c1a35; --fg: #0c1a35; }
+.work-viewer { --bg: #9fd0b4; --word: #f4fff4; --fg: #0f2a20; }
+.work-keycap { --bg: #3a2013; --word: #e8a05a; --fg: #fbe9d2; }
+.work-keychain { --bg: #e9dfcb; --word: #fffaf0; --fg: #2b2118; transition: background-color .6s, box-shadow .6s, color .6s; }
+.work-keychain .word { transition: color .6s; }
+.work-keychain[data-leather=black] { --bg: #aaa39b; --word: #c0bab2; --fg: #1c1815; }
+.work-keychain[data-leather=orange] { --bg: #ffc3a6; --word: #ffdac8; --fg: #43150a; }
+.work-keychain[data-leather=yellow] { --bg: #ffeaa6; --word: #fff6d6; --fg: #3b2600; }
+.work-graffiti { --bg: #1b6f7a; --word: #0e4650; --fg: #eefcfb; }
+.works + .hall { margin-top: -100vh; margin-top: -100svh; } /* the exhibition comes up over the last of them */
+.no-gl .works { display: none; } /* then the projects are the six cards of the room */
+@media (prefers-reduced-motion: reduce) { .work .gl { touch-action: pan-y pinch-zoom; } .work-keychain, .work-keychain .word { transition: none; } }

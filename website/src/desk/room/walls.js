@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { FLOOR } from '../layout.js'
 import { FRAME, ROOM as R, WINDOW, ceiling } from './plan.js'
-import { face, moulding } from './parts.js'
+import { createParts, face, moulding } from './parts.js'
 import { TONE, card, matt, satin } from './surfaces.js'
 
 const OUT = R.back - R.wall, RIGHT = R.right + R.wall
@@ -43,8 +43,7 @@ export function raiseWalls(parts, cut) {
     parts.put(plaster, moulding(line, [R.right, y, R.back], [R.right, y, line === SKIRT ? R.end : R.eave], [-1, 0, 0]), { tint: shady(0xffffff), on: 'side' })
   }
 
-  /* ---------- a socket on the low wall, a switch by the hooks ---------- */
-  outlet(parts, [R.right, -5.5, 7.9], -90); lightSwitch(parts, [R.right, 3.1, 1.7], -90)
+  outlet(parts, [R.right, -5.5, 7.9], -90) // a socket on the low wall
 
   /* ---------- cut faces ---------- */
   const l = R.left, low = FLOOR - R.plank - R.slab, end = p => [p[2], p[1]], front = p => [p[0], p[1]]
@@ -68,11 +67,31 @@ export function raiseWalls(parts, cut) {
   cut.face([[o, R.low, R.eave], [o, R.low, z], [o, ceiling(z) + R.deck, z], [o, e + R.deck, R.eave]])
 }
 
-/** A switch with two rockers, one of them pressed. */
-export function lightSwitch(parts, at, turn = 0) {
-  const m = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(turn)).setPosition(...at), s = satin()
+/** A switch with two rockers, one of them pressed. `own`: where the right one goes if it has to move; then this returns the place it moves around. */
+export function lightSwitch(parts, at, turn = 0, own) {
+  const m = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(turn)).setPosition(...at), s = satin(), size = [0.3, 0.62, 0.05], pin = k => [k * 0.158, 0, 0.075]
   parts.box(s, [0.82, 0.82, 0.07], { at: [0, 0, 0.035], r: 0.03, matrix: m, tint: TONE.white })
-  for (const k of [-1, 1]) parts.box(s, [0.3, 0.62, 0.05], { at: [k * 0.158, 0, 0.075], turn: [k * 4, 0, 0], r: 0.012, matrix: m, tint: 0xf6f3ec })
+  for (const k of own ? [-1] : [-1, 1]) parts.box(s, size, { at: pin(k), turn: [k * 4, 0, 0], r: 0.012, matrix: m, tint: 0xf6f3ec })
+  own?.box(s, size, { r: 0.012, tint: 0xf6f3ec })
+  return pin(1)
+}
+
+/** The one by the hooks works: it makes it night, and day again, and it can be seen from the opening. */
+export function buildSwitch(parts, hours) {
+  const at = new THREE.Vector3(R.right, 3.1, 1.7), turn = -90, object = new THREE.Group(), own = createParts(), rocker = lightSwitch(parts, at, turn, own)
+  object.position.copy(at); object.rotation.y = THREE.MathUtils.degToRad(turn)
+  const key = own.build(), hit = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 0.3)); hit.visible = false // larger than it is, for the pointer
+  key.position.set(...rocker); object.add(key, hit)
+  let night = null
+  return {
+    object, hits: [hit],
+    push(st) { if (!st.ending) hours.press() },
+    update() {
+      if (night === hours.night) return false
+      night = hours.night; key.rotation.x = THREE.MathUtils.degToRad(night ? -4 : 4)
+      return true
+    },
+  }
 }
 
 /** A double socket. `turn`: 0 on the back wall, -90 on the right one. */

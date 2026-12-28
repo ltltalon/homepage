@@ -25,10 +25,10 @@ export function diagram(id) {
   <div class="map-in">
     ${t('tech.map', 'h3')}
     <svg class="map-draw" aria-hidden="true">
-      <defs><clipPath id="lit"><path class="lit"/></clipPath></defs>
+      <defs><clipPath id="lit-${id}"><path class="lit"/></clipPath></defs>
       <g class="trees"></g><path class="lit"/><path class="hover"/>
-      <g id="lines">${LINES.map(c => `<path class="ln-${c}"/>`).join('')}</g>
-      <g class="inside" clip-path="url(#lit)"><use href="#lines"/></g>
+      <g id="lines-${id}" style="opacity:var(--grown)">${LINES.map(c => `<path class="ln-${c}"/>`).join('')}</g>
+      <g class="inside" clip-path="url(#lit-${id})"><use href="#lines-${id}"/></g>
       <path class="wall-in"/><path class="wall-out"/>
     </svg>
     <div class="map-things" aria-hidden="true"></div>

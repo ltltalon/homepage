@@ -1,12 +1,43 @@
-/* A project page, on top of the home page. `--bg`, `--fg`: the project's two colours. */
-.sub { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: var(--bg); color: var(--fg); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-top: 62px; }
+/* The project pages, on top of the home page: sub/shell.js. `--bg`, `--fg`: a project's two colours. */
+.sub { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-top: 62px; }
 .sub::backdrop { background: none; }
-.sub-in { transition: opacity .4s; }
-.is-growing .sub-in { opacity: 0; transition-duration: .18s; }
+.sub.is-moving { touch-action: none; user-select: none; -webkit-user-select: none; }
+.sub.is-growing { background: none; }
+.sub-yard { position: fixed; inset: 0 auto auto 0; overflow-y: scroll; clip-path: inset(50%); pointer-events: none; z-index: -1; } /* pages that are made ready while the dialog is closed */
+.sub-all { position: relative; }
+
+/* One page. Another one lies still in front of the window: in sight only while it comes or goes. */
+.sub-in { position: relative; background: var(--bg); color: var(--fg); }
+.sub-in.is-off { position: fixed; inset: 0 auto auto 0; height: 100%; overflow: hidden; clip-path: inset(50%); }
+.sub-in.is-up { clip-path: none; }
+.is-moving .sub-in { pointer-events: none; }
+
+/* The colours of the first screens. They are here and not with the rest of the pages, because one can open before its own styles have arrived. */
+.ex-relief { --bg: #cbd5e1; --word: #1f44a8; --fg: #12296a; }
+.ex-rushmore { --bg: #dcae45; --word: #0c1a35; --fg: #0c1a35; }
+.ex-viewer { --bg: #9fd0b4; --word: #f4fff4; --fg: #0f2a20; }
+.ex-keycap { --bg: #3a2013; --word: #e8a05a; --fg: #fbe9d2; }
+.ex-keychain { --bg: #e9dfcb; --word: #fffaf0; --fg: #2b2118; }
+.ex-graffiti { --bg: #1b6f7a; --word: #0e4650; --fg: #eefcfb; }
+.ex.is-waiting { height: 100vh; height: 100svh; }
+
+/* What is drawn on top of them for the time of a movement: sub/move.js. */
+.sub-move { position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.mv-strip { position: absolute; left: 0; right: 0; height: 54px; z-index: 5; } /* what a page has behind the bar goes along with it */
+.mv-ground { position: absolute; inset: 0; font-weight: 700; will-change: transform; }
+.mv-word { position: absolute; }
+.mv-paper { position: absolute; inset: 0; pointer-events: none; }
+.mv-text { position: absolute; left: 0; top: 0; white-space: pre; transform-origin: 0 0; }
+.is-coming, .is-coming .ex { background: none; }
+.is-coming .word { visibility: hidden; }
+.is-bare { visibility: hidden; }
+.is-bare .ex:first-child .cap-r { visibility: visible; }
 
 .sub-bar { position: sticky; top: 0; z-index: 5; height: 54px; margin-bottom: -54px; display: flex; justify-content: space-between; align-items: center; padding: 0 var(--gut); font-size: 15px; pointer-events: none; }
 .sub-bar > * { pointer-events: auto; transition: color .25s; color: var(--ink); }
 .sub-bar[data-mark=light] > :first-child, .sub-bar[data-menu=light] > :last-child { color: #fff6ec; }
+.is-moving:not(.is-growing) .sub-bar { background: none !important; }
+.is-growing .sub-bar { will-change: transform; } /* or Chrome now and then keeps the lowest line of the background it had before */
 .sub-close { border-bottom: 2px solid; font-weight: 700; }
 
 .sub-next { display: grid; gap: 18px; background: var(--bg); color: var(--fg); padding: 24px var(--gut) 36px; font-weight: 700; overflow: clip; } /* the line box of the giant word is taller than its letters */

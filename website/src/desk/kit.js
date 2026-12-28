@@ -23,6 +23,33 @@ export function paint(color, { rough = 0.75, metal = 0, ...more } = {}) {
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shadow = \(\s*texture\( shadowMap[\s\S]*?\) \* 0\.2;/,
   'shadow = 0.0; for ( int i = 0; i < 10; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 10, phi ) * radius, shadowCoord.z ) ); shadow *= 0.1;')
 
+// Every program knows the lamps of the evening from the start and passes them over while they are off. Switched with `visible` they would be other programs for every material, and the first evening would begin with a second of waiting.
+// By day this is the sun as three writes it. No other scene on the page has lights of this kind. gl/slab.js adds to the words `getSpotLightInfo( … )` and asks for the number of the light: they stand here once, for all of them.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_POINT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?(?=#if \( NUM_SUN_LIGHTS > 0 \))/, usual => /* glsl */`
+#if NUM_SPOT_LIGHTS == 4 && NUM_SPOT_LIGHT_SHADOWS == 2 && NUM_SPOT_LIGHT_MAPS == 1 && NUM_POINT_LIGHTS == 1 && defined( USE_SHADOWMAP ) && defined( RE_Direct )
+  SpotLight spotLight;
+  #define SPOT( UNROLLED_LOOP_INDEX ) spotLight = spotLights[ UNROLLED_LOOP_INDEX ]; getSpotLightInfo( spotLight, geometryPosition, directLight );
+  #define SHADE( n ) directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap[ n ], spotLightShadows[ n ].shadowMapSize, spotLightShadows[ n ].shadowIntensity, spotLightShadows[ n ].shadowBias, spotLightShadows[ n ].shadowRadius, vSpotLightCoord[ n ] ) : 1.0;
+  #define SHINE RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  SPOT( 0 ) // the sun, through the leaves
+  vec3 leafAt = vSpotLightCoord[ 0 ].xyz / vSpotLightCoord[ 0 ].w;
+  vec4 leaf = texture2D( spotLightMap[ 0 ], leafAt.xy );
+  directLight.color = all( lessThan( abs( leafAt * 2. - 1. ), vec3( 1.0 ) ) ) ? directLight.color * leaf.rgb : directLight.color;
+  SHADE( 0 ) SHINE
+  if ( spotLights[ 1 ].color + spotLights[ 2 ].color + spotLights[ 3 ].color != vec3( 0.0 ) ) {
+    SPOT( 1 ) SHADE( 1 ) SHINE // the desk lamp, and the glow around it
+    getPointLightInfo( pointLights[ 0 ], geometryPosition, directLight ); SHINE
+    SPOT( 2 ) SHINE // the screen
+    SPOT( 3 ) SHINE // the door
+  }
+  #undef SPOT
+  #undef SHADE
+  #undef SHINE
+#else
+${usual}
+#endif
+`)
+
 // The smallest cone of light that holds the whole room.
 const RADIUS = 22.1, SUN = new THREE.Vector3(0.9, 2.05, 1).normalize(), AIM = new THREE.Vector3(1.44, 3.02, 1.54), FAR = 95, WIDE = Math.atan(RADIUS / FAR)
 
@@ -63,12 +90,41 @@ function surroundings(renderer, night) {
   return map
 }
 
-/** The light of the room. `night` runs from 0, a sunny afternoon, to 1, the evening at the end of the page. */
+/** Between the two skies: a third one, mixed from both and drawn again at every step. Its levels, from sharp to blurred, are mixed texel by texel, so nothing has to be blurred again. */
+function between(renderer, a, b) {
+  const size = 256, levels = a.mipmaps.length, target = new THREE.WebGLCubeRenderTarget(size, { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false })
+  for (let i = 0; i < levels; i++) target.texture.mipmaps.push({ width: size >> i, height: size >> i })
+  target.texture.isPMREMTexture = true
+  const uniforms = { a: { value: a }, b: { value: b }, mixed: { value: 0 }, tint: { value: new THREE.Color() }, face: { value: 0 }, level: { value: 0 } }, eye = new THREE.Camera()
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
+    vertexShader: 'varying vec2 v; void main() { v = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */`
+      varying vec2 v; uniform samplerCube a, b; uniform float mixed, level; uniform vec3 tint; uniform int face;
+      void main() {
+        vec3 way = face == 0 ? vec3(1.0, -v.y, -v.x) : face == 1 ? vec3(-1.0, -v.y, v.x) : face == 2 ? vec3(v.x, 1.0, v.y) : face == 3 ? vec3(v.x, -1.0, -v.y) : face == 4 ? vec3(v.x, -v.y, 1.0) : vec3(-v.x, -v.y, -1.0);
+        gl_FragColor = vec4(mix(textureLod(a, way, level).rgb * tint, textureLod(b, way, level).rgb, mixed), 1.0);
+      }`,
+  }))
+  sheet.frustumCulled = false
+  return (k, tint) => {
+    const was = renderer.getRenderTarget()
+    uniforms.mixed.value = k; uniforms.tint.value.setRGB(...tint)
+    for (let i = 0; i < levels; i++) {
+      uniforms.level.value = i; target.viewport.set(0, 0, size >> i, size >> i)
+      for (let f = 0; f < 6; f++) { uniforms.face.value = f; renderer.setRenderTarget(target, f, i); renderer.render(sheet, eye) }
+    }
+    renderer.setRenderTarget(was)
+    return target.texture
+  }
+}
+
+/** The light of the room: a sunny afternoon, or the evening. */
 export function lights(scene, env, renderer) {
-  const sky = renderer ? surroundings(renderer) : env, stars = renderer ? surroundings(renderer, true) : env
+  const sky = renderer ? surroundings(renderer) : env, stars = renderer ? surroundings(renderer, true) : env, blend = renderer && between(renderer, sky, stars)
   const leaves = createLeaves(TREE), warm = new THREE.Color(0xfff4e4), cold = new THREE.Color(0x9db9f2)
   // The sun is a lamp very far away, because a lamp can shine through a picture (`map`) and a sun cannot. At night it is the moon.
-  const day = new THREE.SpotLight(0xffffff, 3, 0, WIDE, 0, 0)
+  const day = new THREE.SpotLight(0xffffff, 3, 0, WIDE, 0, 0), from = SUN.clone()
   day.position.copy(AIM).addScaledVector(SUN, FAR); day.target.position.copy(AIM)
   day.map = leaves.texture; day.castShadow = true
   day.shadow.mapSize.set(4096, 4096); day.shadow.radius = 5.5; day.shadow.bias = -0.0004; day.shadow.normalBias = 0.03
@@ -79,13 +135,22 @@ export function lights(scene, env, renderer) {
   lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.radius = 6; lamp.shadow.bias = -0.002; lamp.shadow.normalBias = 0.05; lamp.shadow.camera.near = 1.5; lamp.shadow.camera.far = 34
   const screen = new THREE.SpotLight(0xa4c8ff, 0, 24, 1.3, 1, 1.3) // shines away from the screen, so it leaves no spot on the glass
   screen.position.set(-1.8, 2.9, -1.5); screen.target.position.set(0, 1.9, 6)
+  // At night a little more, weak enough to do without shadows. From the chair it comes through the door behind it; from outside it is what falls from the visitor's own screen on his face, and on nothing behind him.
+  const door = new THREE.SpotLight(0xffffff, 0, 0, 0.7, 1, 0), DOOR = [[-9, 6, 18], [2, -1, -1], 0.7, 0], FACE = [[-7, 6.5, 21], [0, 3.6, 7.4], 0.32, 23]
+  const shine = ([at, to, angle, reach]) => { door.position.set(...at); door.target.position.set(...to); door.angle = angle; door.distance = reach }
+  shine(FACE)
   // shadow maps are drawn again only when something has moved, see `touch`
   for (const l of [day, lamp]) l.shadow.autoUpdate = false
-  scene.add(day, day.target, lamp, lamp.target, glow, screen, screen.target)
-  let wind = 0, drawn = false, dark = null
-  const lamps = on => { lamp.visible = glow.visible = screen.visible = on; scene.environment = on ? stars : sky }
+  scene.add(day, day.target, lamp, lamp.target, glow, screen, screen.target, door, door.target)
+  let wind = 0, drawn = false, dark = false
+  /** By day nobody draws the shadows of the desk lamp. */
+  const evening = on => { if (on !== dark) { dark = on; if (on) lamp.shadow.needsUpdate = true } }
+  /** The sun, or the moon, moves to where the light comes from now. */
+  const stand = to => { if (from.equals(to)) return; from.copy(to); day.position.copy(AIM).addScaledVector(from, FAR); day.shadow.needsUpdate = true }
+  const spread = angle => { if (Math.abs(lamp.angle - angle) > 0.002) { lamp.angle = angle; if (dark) lamp.shadow.needsUpdate = true } }
+  const aim = new THREE.Vector3(), rad = THREE.MathUtils.degToRad
   const kit = {
-    day, lamp, screen, through,
+    day, lamp, glow, screen, door, through,
     /** Something that casts a shadow has moved. */
     touch() { day.shadow.needsUpdate = true; if (dark) lamp.shadow.needsUpdate = true },
     /** Leaves move a little all the time, and more when somebody rushes past. */
@@ -94,14 +159,27 @@ export function lights(scene, env, renderer) {
       wind = damp(wind, clamp(gust), gust > wind ? 5 : 0.9, dt); drawn = true
       leaves.draw(renderer, calm ? 0 : t, wind)
     },
-    /** With the lamps on or off every material is another program. This has those of `object` made for the other time of day too, before anybody is waiting for them. */
-    rehearse(object, camera) { lamps(!dark); renderer.compile(object, camera, scene); lamps(dark) },
+    /** Mixes the two skies once while nobody is waiting for it, so that the first evening sets in without a stop. */
+    rehearse() { blend?.(0.5, [1, 1, 1]) },
+    /** The last picture of the page: 0, a sunny afternoon, to 1, the evening. */
     set night(n) {
-      const on = n > 0
-      if (on !== dark) { dark = on; lamps(on); kit.touch() }
+      evening(n > 0); stand(SUN)
       day.intensity = lerp(4.4, 0.42, n); day.color.copy(warm).lerp(cold, n)
-      scene.environmentIntensity = on ? lerp(0.7, 0.34, n) : 0.74
-      lamp.intensity = lerp(0, 175, n); glow.intensity = lerp(0, 22, n); screen.intensity = lerp(0, 40, n)
+      scene.environment = n > 0 ? stars : sky; scene.environmentIntensity = n > 0 ? lerp(0.7, 0.34, n) : 0.74
+      lamp.intensity = lerp(0, 175, n); glow.intensity = lerp(0, 22, n); screen.intensity = lerp(0, 40, n); door.intensity = 0; spread(1.3)
+    },
+    /** Any moment of the day (hours.js), and what the lamps give at night where the camera is (rig.js). */
+    show(now, rig) {
+      if (now.p === 0) { kit.night = 0; return }
+      evening(now.screen > 0 || now.lamp > 0 || now.p === 1)
+      if (now.p === 1) stand(SUN)
+      else if (now.moon) stand(aim.copy(SUN).setY(0).normalize().multiplyScalar(Math.cos(rad(now.el))).setY(Math.sin(rad(now.el))))
+      else stand(aim.set(Math.sin(rad(now.az)) * Math.cos(rad(now.el)), Math.sin(rad(now.el)), Math.cos(rad(now.az)) * Math.cos(rad(now.el))))
+      if (now.moon) { day.intensity = rig.moon * now.light; day.color.copy(cold) } else { day.intensity = now.sun; day.color.setRGB(...now.heat) }
+      scene.environment = now.dark === 0 && now.p < 1 ? sky : now.dark === 1 ? stars : blend(now.dark, now.blush)
+      scene.environmentIntensity = lerp(0.74, rig.sky, now.dark)
+      shine(rig.outside ? FACE : DOOR); door.color.copy(rig.tone)
+      spread(rig.cone); lamp.intensity = rig.lamp * now.lamp; glow.intensity = rig.glow * now.lamp; screen.intensity = rig.screen * now.screen; door.intensity = rig.door * now.dark
     },
   }
   kit.night = 0

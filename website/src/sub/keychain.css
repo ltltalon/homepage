@@ -1,4 +1,4 @@
-.ex-keychain { --bg: #e9dfcb; --word: #fffaf0; --fg: #2b2118; --nav: dark; transition: background-color .6s, color .6s; height: 360vh; }
+.ex-keychain { --nav: dark; transition: background-color .6s, color .6s; height: 360vh; }
 .ex-keychain .word { transition: color .6s; }
 /* a pale tint of each leather, never the leather itself: on its own colour the tag loses its outline */
 .ex-keychain[data-leather=black] { --bg: #aaa39b; --word: #c0bab2; --fg: #1c1815; }

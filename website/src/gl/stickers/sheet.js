@@ -27,6 +27,9 @@ const SHEETS = {
   },
 }
 
+/** The same on the home page, where the menu lies above it: it begins under that. */
+SHEETS.short = { ...SHEETS.tall, past: [0, 0.1, 0] }
+
 /** The places where stickers were: a slightly darker, smoother paper inside a cut line. */
 function places(cut) {
   const m = new THREE.MeshStandardMaterial({ color: 0xe0d6c4, roughness: 0.55, transparent: true, depthWrite: false })

@@ -10,5 +10,5 @@ export default {
   html: () => exhibit('rushmore', 'RUSHMORE', { links: out('https://www.meshy.ai/templates', 'open'), a: [0.08, 0.6] }) + tech('rushmore'),
   stages: { rushmore: buildRushmore },
   warm: () => model('rushmore'),
-  mount: root => createDiagram(root, root),
+  mount: (el, site, view) => createDiagram(el, view),
 }

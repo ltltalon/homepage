@@ -14,14 +14,13 @@
 .dt-next > span:first-child { display: block; margin-bottom: 16px; }
 
 /* on to the next building: two windows, in each a rail with this page and the next one, and the title across both (drawings.move.js) */
-.turn { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; }
-.turn > div { position: absolute; inset-block: 0; overflow: hidden; }
+.turn, .turn > div { position: absolute; inset: 0; overflow: hidden; }
+.turn > div { inset-inline: auto; }
 .turn > div > div { position: absolute; inset-block: 0; will-change: transform; }
 .turn-page { position: absolute; left: 0; width: 100%; height: 100%; overflow: hidden; background: var(--c); color: var(--i); }
 .turn-page .dt-title { visibility: hidden; }
 .turn-band { position: absolute; inset: 0 0 auto; background: var(--c); color: var(--i); padding: 22px var(--gut) 0; will-change: transform; }
 .turn-band .dt-title { position: absolute; inset-inline: var(--gut); }
-.is-turning .sub-bar { background: none !important; }
 
 @media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
   .dt-facts { grid-template-columns: 1fr; gap: 1em; }

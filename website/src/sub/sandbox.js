@@ -1,26 +1,49 @@
 // The delivery robot design is still under way, so its page only keeps the place. The robot drives in, pushes the word together as it does in
 // the index, parks and opens its lid. It can be pushed about; let go, it drives back to where it had parked.
 import { GUIDE, NEEDS, createGuide } from '../arch/guide.js'
-import { calm, clamp } from '../gl/engine.js'
+import { calm, clamp, ease, lerp } from '../gl/engine.js'
 import { fit, out, t } from '../lib/html.js'
 import { glide } from '../scroll/steps.js'
 import { range, setWord } from '../ui/word.js'
+import { createWords, opened, px, shift } from './move.js'
 import './sandbox.css'
 
 const WORD = 'IN PROGRESS'
 
+/** Out of the card of its room: the name goes to the upper edge, and the giant word comes up from the lower one and grows with the width. */
+function createHang({ box, leaf, layer, size, card }) {
+  const line = leaf.el.querySelector('.soon-line'), copy = leaf.el.querySelector('.soon-copy'), [name, about, links] = copy.children, view = opened(card, size)
+  const r = line.getBoundingClientRect(), under = size.vh - r.bottom, pad = parseFloat(getComputedStyle(card).paddingLeft), top = card.querySelector('h3').getBoundingClientRect(), was = name.getBoundingClientRect()
+  const text = createWords([[card.querySelector('h3'), name], [card.querySelector('p'), about], [card.querySelector('.card-go'), links]], layer), more = top.height - was.height // the name takes two lines on the card
+  line.style.transformOrigin = '0 100%'
+  return {
+    time: 0.85,
+    place(k) {
+      const w = view(k), side = lerp(pad, size.gut, k), big = (w.wide - side * 2) / r.width, dx = (top.left - was.left) * (1 - k), dy = (top.top - was.top) * (1 - k)
+      box.style.clipPath = w.css
+      line.style.transform = `translate(${px(w.left + side - size.gut)}, ${px(under - w.bottom - lerp(pad, under, k) + (1 - ease(clamp(k * 1.15))) * (r.height * big + pad))}) scale(${big.toFixed(4)})`
+      shift(copy, dy, dx)
+      for (const el of [about, links]) shift(el, more * (1 - ease(clamp((k - 0.4) / 0.6))))
+      text.place(k, 0, dy - (top.top - was.top))
+    },
+    drop() {
+      text.drop(); box.style.clipPath = line.style.transformOrigin = ''
+      for (const el of [line, copy, about, links]) el.style.transform = ''
+    },
+  }
+}
+
 export default {
-  colors: () => ({ bg: '#dcd6c8', fg: '#120806' }),
   html: () => `
 <section class="soon" data-nav="dark">
   <div class="soon-copy">${t('sandbox.name', 'h2')}${t('sandbox.soon', 'p')}<p class="links">${out('https://github.com/ltltalon/shuangqingyuan-robot-community', 'GitHub')}</p></div>
   <div class="soon-line"><p class="sr">${t('sandbox.progress')}</p>${fit(WORD, 'data-own aria-hidden="true"')}${GUIDE}</div>
 </section>`,
-  mount(root) {
-    const section = root.querySelector('.soon'), line = section.querySelector('.soon-line'), word = line.querySelector('.fit'), svg = line.querySelector('.guide'), robot = createGuide(svg)
+  moves: { hang: createHang },
+  mount(el) {
+    const section = el.querySelector('.soon'), line = section.querySelector('.soon-line'), word = line.querySelector('.fit'), svg = line.querySelector('.guide'), robot = createGuide(svg)
     let width = 0, cap = 0, park = 0, gap = 0, least = 0, edge = 0 // px
-    let x = null, roll = null, hand = null, shut = false, wait = 0.35, drawn = null, cut = null
-    root.firstElementChild.style.cssText = 'opacity:1;transition:none' // the page comes up with everything on it, see below
+    let x = null, roll = null, hand = null, shut = false, wait = 0.35, drawn = null
 
     svg.addEventListener('pointerdown', e => {
       if (x === null || hand) return
@@ -53,11 +76,6 @@ export default {
         drawn = null
       },
       frame(y, dt) {
-        // The page is pulled up, or let down, by its upper edge.
-        const a = root.classList.contains('is-growing') && root.getAnimations()[0]
-        if (a && a !== cut) { cut = a; a.effect.setKeyframes(a.effect.getKeyframes().map(k => ({ clipPath: k.clipPath.replace(/ round .*\)/, ')') }))) } // square corners, as on the pages of drawings
-        const top = a ? parseFloat(getComputedStyle(root).clipPath.split('(')[1]) || 0 : 0
-        section.style.transform = top ? `translateY(${top}px)` : ''
         if (x === null && (wait -= dt) < 0) { x = width + edge; roll = glide(x, park, 1.3) }
         if (roll) { const there = roll.step(dt); x = roll.now; if (there) roll = null }
         const lid = robot.lid(x !== null && !roll && !hand && !shut, calm ? 1e3 : dt), at = x ?? width + edge

@@ -1,4 +1,4 @@
-.ex-viewer { --bg: #9fd0b4; --word: #f4fff4; --fg: #0f2a20; height: 240vh; }
+.ex-viewer { height: 240vh; }
 
 /* ---------- four problems, before and after: src/gl/screen/stage.js ---------- */
 .ba { --was: #17392c; --fg: #0f2a20; --foot: clamp(108px, 17.6vh, 190px); --wide: 1; height: 640vh; background: #9fd0b4; color: var(--fg); }

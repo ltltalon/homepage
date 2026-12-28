@@ -9,10 +9,10 @@ const BROWN = { cap: 0xf8ecd8, mod: 0xdc9a5c, accent: 0xea4306, ink: '#4a2412', 
 const HIGH = 34 // how far over its place the cap is shown, in mm
 const CABLE = { plug: 40, coil: [[72, -86], [182, -90]], tail: [[262, 4, -88], [380, 4, -70], [640, 4, -64]] }
 
-export const buildKeycap = () => async ({ env }) => {
-  const { scene, camera, need, aim } = stand(env, { fov: 20, w: 30, h: 38, power: 0.75 })
+export const buildKeycap = () => async ({ env, stage }) => {
+  const { scene, camera, need, aim } = stand(env, { fov: 20, w: 30, h: 38, power: 0.75 }), fine = stage.state.show ? 1 : 2 // half as fine on the home page: there it is one of six, and the large one takes 128 megabytes
   camera.near = 10; camera.far = 4000
-  const light = sun(scene, { power: 2.5, pos: [-110, 190, 90], area: 190, map: 4096, radius: 4, bias: -0.0005 })
+  const light = sun(scene, { power: 2.5, pos: [-110, 190, 90], area: 190, map: 2048 * fine, radius: 2 * fine, bias: -0.0005 })
   light.shadow.camera.far = 700; light.shadow.normalBias = 0.25
 
   const [file, board] = await Promise.all([model('keys/golden'), createBoard({ colors: BROWN, way: CABLE, without: 'F1' })])
@@ -45,8 +45,8 @@ export const buildKeycap = () => async ({ env }) => {
       const p = st.p, dt = Math.min(st.dt, 1 / 30)
       const s = hand.step(board.held ? { ...st, drag: Object.assign(rest, { x: st.drag.x, y: st.drag.y }) } : st) // a hand on the keys does not turn the keyboard
       last = now()
-      const lift = ease(span(p, 0.12, 0.3)) * (1 - easeIO(span(p, 0.4, 0.52)))
-      const back = easeIO(span(p, 0.52, 0.7)), slide = easeIO(span(p, 0.54, 0.72)), drop = span(p, 0.7, 0.76) ** 2 // the camera steps back, the keyboard slides in under the cap, and the cap falls into place
+      const lift = st.show ? 0 : ease(span(p, 0.12, 0.3)) * (1 - easeIO(span(p, 0.4, 0.52))) // on the home page the cap only comes down: work/stage.js
+      const back = easeIO(span(p, 0.52, 0.7)), slide = easeIO(st.show ? span(p, 0.52, 0.69) : span(p, 0.54, 0.72)), drop = span(p, 0.7, 0.76) ** 2 // the camera steps back, the keyboard slides in under the cap, and the cap falls into place
       if (!st.drag.on) s.yaw = damp(s.yaw, 0, 2.4 * back, dt) // the keyboard gives way to a drag, up to a point, and turns back to the front
       live = drop === 1 && st.leave < 0.6
       if (live !== landed) { landed = live; if (live) { seat.v = -160; hop = calm ? -1 : 0 } }
@@ -63,7 +63,7 @@ export const buildKeycap = () => async ({ env }) => {
 
       /* the cap: turning in the air, then one key among the others */
       const high = HIGH * (1 - easeIO(span(p, 0.54, 0.7)) * 0.45) * (1 - drop)
-      cap.quaternion.setFromEuler(e.set(-lift * 0.1, lerp(-0.35 + p * 2.1 + s.yaw, 0, back), 0)).slerp(turn.copy(lying).multiply(new THREE.Quaternion().setFromEuler(e.set(seat.tx, 0, seat.tz))), back)
+      cap.quaternion.setFromEuler(e.set(-lift * 0.1, lerp(-0.35 + (st.show ? 0 : p * 2.1) + s.yaw, 0, back), 0)).slerp(turn.copy(lying).multiply(new THREE.Quaternion().setFromEuler(e.set(seat.tx, 0, seat.tz))), back)
       cap.position.copy(at).add(v.set(0, high, 0)).add(v.set(0, seat.y * drop, 0).applyQuaternion(lying))
       head.quaternion.setFromEuler(e.set(seat.nod * drop, seat.yaw * drop, 0, 'YXZ')); e.order = 'XYZ'
       head.position.copy(neck).add(NECK).sub(v.copy(NECK).applyQuaternion(head.quaternion)); head.position.y += lift * 15

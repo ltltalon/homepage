@@ -27,7 +27,8 @@ export const buildKeychain = () => async ({ env, stage }) => {
   const sight = (x, y, ray) => { eye.setFromCamera(ndc.set(x, y), camera); return ray.copy(eye.ray).applyMatrix4(inside) }
   charm.follow(chains.links[0])
   // a finger that holds it does not scroll the page
-  stage.canvas.addEventListener('touchmove', e => { if (chains.held && e.cancelable) e.preventDefault() }, { passive: false })
+  const shut = new AbortController()
+  stage.canvas.addEventListener('touchmove', e => { if (chains.held && e.cancelable && !(stage.state.show?.own < 1)) e.preventDefault() }, { passive: false, signal: shut.signal })
 
   return {
     scene, camera,
@@ -38,9 +39,11 @@ export const buildKeychain = () => async ({ env, stage }) => {
       dragged = st.drag.x
     },
     release() { chains.drop(); start = null },
-    dispose() { charm.dispose(); light.shadow.map?.dispose(); wall.geometry.dispose(); wall.material.dispose() },
+    holds: () => !!chains.held,
+    dispose() { shut.abort(); charm.dispose(); light.shadow.map?.dispose(); wall.geometry.dispose(); wall.material.dispose() },
     update(st) {
-      const dt = Math.min(st.dt, 1 / 30), i = leatherAt((st.p - 0.12) / 0.8), { pointer } = st
+      const dt = Math.min(st.dt, 1 / 30), i = leatherAt((st.p - 0.12) / 0.8), { pointer, show } = st
+      if (show?.fresh) { leather = -1; yaw = vyaw = goal = 0 }
 
       if (leather < 0) { wear(i); charm.paint(LEATHERS[i].id); next = i; stage.section.dataset.leather = LEATHERS[i].id }
       if (i !== next) {
@@ -70,9 +73,9 @@ export const buildKeychain = () => async ({ env, stage }) => {
       }
       px = pointer.over || st.drag.on ? pointer.x : null; py = pointer.y
 
-      // the page pulls it along
-      const move = top === null ? 0 : clamp((st.p - top) / Math.max(dt, 0.004), -1.2, 1.2); top = st.p
-      if (!calm && Math.abs(move) > 0.004) chains.wind(v.set(move * 9, Math.abs(move) * 2, 0).transformDirection(inside).multiplyScalar(Math.abs(move) * 9), 2.2, dt)
+      // the page pulls it along; on the home page (work/stage.js) that is the screen it hangs on
+      const move = top === null ? 0 : clamp(show ? show.pull * 0.6 : (st.p - top) / Math.max(dt, 0.004), -1.2, 1.2); top = st.p
+      if (!calm && Math.abs(move) > 0.004) chains.wind(v.set(move * 9, Math.abs(move) * 2, 0).transformDirection(inside).multiplyScalar(Math.abs(move) * (show ? 15 : 9)), show ? Math.abs(move) * 3.2 : 2.2, dt)
       if (chains.step(st.dt)) charm.follow(chains.links[0])
 
       need.y = -0.935

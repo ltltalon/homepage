@@ -39,11 +39,12 @@ export function createArrivals() {
   return {
     add(p) { p.slot.visible = false; queue.push(p) },
     get busy() { return queue.length + under.length > 0 },
-    /** True while something is in the air. */
+    /** True while something is in the air, and when something is simply there. */
     update(dt) {
       wait -= dt
+      const came = queue.length > 0
       while (queue.length && (wait <= 0 || calm)) { start(queue.shift()); wait = GAP }
-      if (!under.length) return false
+      if (!under.length) return came
       const h = Math.min(dt, 0.05) / 4
       for (let i = under.length - 1; i >= 0; i--) { let on = true; for (let n = 0; n < 4 && on; n++) on = step(under[i], h); if (!on) under.splice(i, 1) }
       return true

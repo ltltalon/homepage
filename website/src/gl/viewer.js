@@ -38,7 +38,7 @@ export const buildViewer = () => async ({ env, stage }) => {
     update(st) {
       tall.value = stage.canvas.height
       const p = st.p, s = hand.step(st)
-      fov = damp(fov, lerp(...FOV, ease(span(p, 0.06, 0.88))), 9, st.dt)
+      fov = damp(fov, lerp(...FOV, ease(span(p, 0.06, 0.88))), st.show?.fresh ? 1e3 : 9, st.dt)
       camera.fov = fov
       const text = Math.round(fov) + '°'
       if (text !== shown) shown = word.dataset.word = word.textContent = text

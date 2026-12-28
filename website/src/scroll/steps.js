@@ -52,6 +52,41 @@ const PUSH = [14, 5] // px of scrolling that count as meant: from rest, and whil
 const NOTCH = 32 // ms after which a lone event must have been one click of a mouse wheel; a trackpad would have sent more
 const LONG = 420 // px of steady scrolling, after a step, that ask for one more
 
+/**
+ * Tells one gesture on a wheel or trackpad from the next.
+ * A trackpad goes on sending for a second or more after the fingers have left it, weaker and weaker. All of that is one gesture, and one step.
+ * A new one begins after a pause, in the other direction, or when the stream has faded and swells again.
+ * Speeds are compared rather than sizes, because a busy browser hands over several events as one.
+ */
+export function createWave() {
+  return {
+    t: -1e9, dir: 0, speed: 0, peak: 0, low: Infinity, sum: 0, fading: false, lone: false, lean: false,
+    /** It has had its effect: what is still to come of it does nothing. */
+    spent: false,
+    /** Takes in an event, and returns how far it wants to scroll. */
+    feel(e) {
+      const d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? innerHeight : 1), dir = Math.sign(d), size = Math.abs(d)
+      const dt = Math.max(1, e.timeStamp - this.t), fresh = dt > PAUSE || dir !== this.dir
+      this.speed = fresh ? size / 40 : this.speed + (size / dt - this.speed) * (1 - Math.exp(-dt / 40)) // px per ms, over the last 40 ms or so
+      this.peak = fresh ? this.speed : Math.max(this.speed, this.peak * Math.exp(-dt / 1000))
+      if (fresh || this.speed > this.low * 1.6 + 0.3) { this.sum = 0; this.spent = false; this.peak = this.speed; this.low = Infinity }
+      this.fading = this.speed < this.peak / 2
+      if (this.fading) this.low = Math.min(this.low, this.speed)
+      this.lone = dt > PAUSE && size > 3.9 // the slowest click of a wheel on a Mac is 4 px
+      this.t = e.timeStamp; this.dir = dir; this.sum += size
+      return d
+    },
+    spend() { Object.assign(this, { sum: 0, spent: true, lone: false, lean: false }) },
+    /** Spent, but the hand simply goes on scrolling. `busy`: what it has set off is still under way. */
+    insists(busy) {
+      if (busy || this.fading) this.sum = 0
+      return this.sum > LONG
+    },
+  }
+}
+/** Whether an event of the wheel is about scrolling up or down at all. */
+export const upright = e => !e.ctrlKey && !!e.deltaY && Math.abs(e.deltaX) <= Math.abs(e.deltaY)
+
 /** `onTurn(id, keys)`: the page sets out for another stop. */
 export function createSteps({ calm = false, onTurn = () => {} } = {}) {
   let lenis = null
@@ -116,22 +151,12 @@ export function createSteps({ calm = false, onTurn = () => {} } = {}) {
 
   /* ---------- wheel and trackpad ---------- */
 
-  // A trackpad goes on sending for a second or more after the fingers have left it, weaker and weaker. All of that is one gesture, and one step.
-  // A new one begins after a pause, in the other direction, or when the stream has faded and swells again.
-  // Speeds are compared rather than sizes, because a busy browser hands over several events as one.
-  const wave = { t: -1e9, dir: 0, speed: 0, peak: 0, low: Infinity, sum: 0, spent: false, lone: false, lean: false }
+  const wave = createWave()
   /** True when the event was used here. */
   function wheel(e) {
-    if (held || calm || e.ctrlKey || !stops.length || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return false
-    const w = wave, d = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? innerHeight : 1), dir = Math.sign(d), size = Math.abs(d)
-    const dt = Math.max(1, e.timeStamp - w.t), fresh = dt > PAUSE || dir !== w.dir
-    w.speed = fresh ? size / 40 : w.speed + (size / dt - w.speed) * (1 - Math.exp(-dt / 40)) // px per ms, over the last 40 ms or so
-    w.peak = fresh ? w.speed : Math.max(w.speed, w.peak * Math.exp(-dt / 1000))
-    if (fresh || w.speed > w.low * 1.6 + 0.3) { w.sum = 0; w.spent = false; w.peak = w.speed; w.low = Infinity }
-    const fading = w.speed < w.peak / 2
-    if (fading) w.low = Math.min(w.low, w.speed)
-    w.lone = dt > PAUSE && size > 3.9 // the slowest click of a wheel on a Mac is 4 px
-    w.t = e.timeStamp; w.dir = dir; w.sum += size
+    if (calm || !stops.length || !upright(e)) return false
+    const w = wave, d = w.feel(e), dir = w.dir
+    if (held) { w.lone = false; return false }
     const v = read()
     if (!move && !w.spent) {
       const s = free(v, dir)
@@ -148,8 +173,7 @@ export function createSteps({ calm = false, onTurn = () => {} } = {}) {
     if (!move && beyond(v, dir) < 0) { w.lone = false; return true }
     if (w.spent) {
       w.lone = false
-      if (move || fading) w.sum = 0 // only scrolling that goes on and on, after the step has landed, asks for another one
-      if (w.sum <= LONG) return true
+      if (!w.insists(!!move)) return true // only scrolling that goes on and on, after the step has landed, asks for another one
     } else if (w.sum < PUSH[+!!move]) {
       if (!move && w.sum > 2) { write(v + d); w.lean = true } // not enough to go, but the page gives way under the fingers at once
       return true
@@ -158,7 +182,7 @@ export function createSteps({ calm = false, onTurn = () => {} } = {}) {
     return true
   }
   function push(dir) {
-    Object.assign(wave, { sum: 0, spent: true, lone: false, lean: false })
+    wave.spend()
     step(dir, wave.speed * 1000)
   }
   /** What the wheel leaves to be settled a moment later. */
@@ -206,14 +230,14 @@ export function createSteps({ calm = false, onTurn = () => {} } = {}) {
     if (next != null && (stops[next].y - at) * v > 0 && Math.abs(v) > 150) travel(next, { v }) // thrown on while it was still under way
     else land(read(), v, at)
   }
-  /** Comes to rest at the stop before or the one after. A fifth of the way is enough, counted from where the throw (`v`) would carry the page. */
+  /** Comes to rest at the stop before or the one after. A fifth of the way is enough, or of a screen where it is further than that, counted from where the throw (`v`) would carry the page. */
   function land(now, v, at) {
     const b = stops.findIndex(s => s.y > now), a = b < 0 ? stops.length - 1 : b - 1
     const dir = Math.sign(Math.abs(v) > 150 ? v : now - at)
     if (a < 0 || now <= stops[a].end) { if (Math.abs(v) > 150 && stops[a + dir]) travel(a + dir, { v }); return }
     if (b < 0) return
-    const lo = stops[a].end, hi = stops[b].y, goal = (now + v * 0.3 - lo) / (hi - lo)
-    travel(dir > 0 ? (goal > 0.2 ? b : a) : dir < 0 ? (goal < 0.8 ? a : b) : nearest(now), { v })
+    const lo = stops[a].end, hi = stops[b].y, goal = now + v * 0.3, enough = Math.min(hi - lo, high) * 0.2
+    travel(dir > 0 ? (goal > lo + enough ? b : a) : dir < 0 ? (goal < hi - enough ? a : b) : nearest(now), { v })
   }
 
   /* ---------- keys ---------- */
@@ -264,8 +288,8 @@ export function createSteps({ calm = false, onTurn = () => {} } = {}) {
       const s = stops[move ? move.i : nearest(read())]
       return { at: s.id, past: move ? 0 : Math.max(0, Math.round(read() - s.y)) }
     },
-    /** While something else is open on top, the page neither steps nor scrolls. */
-    hold(on) { held = on },
+    /** While something else is open on top, the page neither steps nor scrolls. It goes on watching the wheel: what is left of a gesture that was meant for the other thing does not count here either. */
+    hold(on) { held = on; wave.spend() },
     get y() { return read() },
     /** Name of the stop the page rests at or is travelling to. */
     get at() { return stops.length ? stops[move ? move.i : nearest(read())].id : null },

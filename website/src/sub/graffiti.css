@@ -1,4 +1,9 @@
-.ex-graffiti { --bg: #1b6f7a; --word: #0e4650; --fg: #eefcfb; height: 200vh; }
+.ex-graffiti { height: 200vh; }
+/* On the overview the paper does not hang from the edge of the screen: gl/graffiti.js. When that screen and this page take each other's place, the piece above it comes, or goes. */
+@media (min-aspect-ratio: 17/20) {
+  .ex-graffiti .gl { clip-path: inset(0); transition: opacity .35s, clip-path .3s var(--out); }
+  .is-bare .ex-graffiti .gl { clip-path: inset(47px 0 0); visibility: hidden; transition: clip-path .16s, visibility 0s .16s; }
+}
 
 .ex-fold { --bg: #eefcfb; --word: #cdebea; --fg: #14555f; height: 420vh; }
 

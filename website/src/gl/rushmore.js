@@ -30,16 +30,21 @@ export const buildRushmore = () => async ({ env }) => {
     update(st) {
       const p = st.p, s = hand.step(st)
       const goal = span(p, 0.02, 0.62)
-      shown = damp(shown, goal, 6, st.dt)
-      going = damp(going, goal > 0.995 ? 1 : 0, 3, st.dt)
+      if (st.show?.fresh || st.show?.dive === 1) { shown = goal; going = phase = 0 } // on the home page it is put together anew each time: work/stage.js
+      const quick = 1 + 3 * (st.show?.dive ?? 0) // and taken apart fast, on the way to this page
+      shown = damp(shown, goal, 6 * quick, st.dt)
+      going = damp(going, goal > 0.995 ? 1 : 0, 3 * quick, st.dt)
       phase = calm ? ease(span(p, 0.66, 1)) * run.getClip().duration : phase + st.dt * going // with reduced motion only scrolling turns the crank
+      if (st.show && going < 0.01) phase = 0 // from any other angle the wheels would come through the front
       build.enabled = run.enabled = true
       build.paused = run.paused = true
       build.time = clamp(shown) * (T - 0.001); run.time = phase % run.getClip().duration
       build.setEffectiveWeight(1 - going); run.setEffectiveWeight(going)
       mixer.update(0)
-      table.rotation.y = -0.42 + ease(span(p, 0, 0.62)) * 0.72 - ease(span(p, 0.7, 1)) * 0.5 + s.yaw
-      need.el = 0.3 + s.pitch - ease(span(p, 0.62, 0.85)) * 0.12
+      const show = st.show ? ease(span(p, 0, 0.5)) : 0, near = st.portrait ? show : 0 // there it is seen from the side of the crank, and on a phone from closer up
+      table.rotation.y = -0.42 + ease(span(p, 0, 0.62)) * 0.72 - ease(span(p, 0.7, 1)) * 0.5 + s.yaw - (show * 0.8 + near * 0.15)
+      need.el = 0.3 + s.pitch - ease(span(p, 0.62, 0.85)) * 0.12 + near * 0.08
+      need.w = 11.5 - near * 2.5
       need.zoom = lerp(0.86, 1, ease(span(p, 0.3, 0.65)))
       need.y = lerp(1.1, 0.25, ease(span(p, 0.3, 0.65)))
       aim(st)

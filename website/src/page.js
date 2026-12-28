@@ -7,6 +7,7 @@ import { deskPage, endPage } from './desk/page.js'
 import { hallPage } from './hall/page.js'
 import { frame } from './lib/frame.js'
 import { printIn } from './lib/html.js'
+import { workPage } from './work/page.js'
 
 /** Title, description, and what a link to this site shows in a chat. The picture for it (`og:image`) needs the public address, so it comes when the site goes online. */
 export function head(l = 'en') {
@@ -24,5 +25,5 @@ export function head(l = 'en') {
 
 export function page(l = 'en') {
   printIn(l)
-  return frame(deskPage() + hallPage() + archPage() + aboutPage() + endPage())
+  return frame(deskPage() + workPage() + hallPage() + archPage() + aboutPage() + endPage())
 }

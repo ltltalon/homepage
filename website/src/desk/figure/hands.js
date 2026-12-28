@@ -25,7 +25,7 @@ export async function createHands() {
   const { object, joints } = await loadArms(), rig = createRig(object, joints)
   const here = { L: spring(0, 90, 0.86), R: spring(0, 110, 0.84) }, over = spring(0, 70, 0.9), click = spring(0, 900, 0.7)
   const at = V(), bend = V(), palm = new THREE.Quaternion(), was = V()
-  let type = 0
+  let type = 0, previous = 0
   object.visible = false; object.scale.setScalar(SIZE)
   rig.seated(); joints.root.position.z += .785
   rig.turn('body', .106)
@@ -40,10 +40,23 @@ export async function createHands() {
   }
   return {
     object,
-    /** `show`: 1 while they are on the desk · `there`: they have been on it all along, instead of coming up from below · `mouse`: 1 with the right hand on the mouse · `slide`: how far the mouse has been pushed · `press`: 1 while its button is down. */
-    update({ t, dt, show, there, mouse, slide, press }) {
-      if (!object.visible && !show) return false
-      if (!object.visible) { object.visible = true; for (const k of ['L', 'R']) { here[k].x = calm || there ? 1 : 0; here[k].v = 0 } over.x = mouse; type = calm ? 0 : 1 }
+    update({ t, dt, u, slide, drag }, inside) {
+      // The open ends of the sleeves must never be seen from behind.
+      // Only a visit to the projects, still in first person, gets a spring exit.
+      const show = +(u < 1.14), mouse = +(u > .9), press = +(drag.on && u > .8)
+      const first = !object.visible, jump = Math.abs(u - previous) > .3
+      previous = u
+      if (!inside || (!show && (first || jump || calm))) {
+        object.visible = false
+        return !first
+      }
+      if (first || jump) {
+        object.visible = true
+        here.L.x = here.R.x = calm || jump || u <= 1.01 ? 1 : 0
+        over.x = mouse; click.x = press
+        here.L.v = here.R.v = over.v = click.v = 0
+        type = calm ? 0 : 1 - mouse
+      }
       here.R.to(show, dt); here.L.to(show, dt); over.to(mouse, dt); click.to(press, dt)
       if (!show && here.L.x < 0.02 && here.R.x < 0.02) { object.visible = false; return true }
       type = damp(type, mouse > 0.5 || calm ? 0 : 1, 7, dt)
@@ -77,7 +90,7 @@ export async function createHands() {
         }
       }
       // The right hand finishes last in the loop. Ignore small tapping arcs.
-      if (was.distanceToSquared(at) < .052 && Math.abs(here.L.v) < .05 && Math.abs(over.v) < .05) return false
+      if (!first && !jump && was.distanceToSquared(at) < .052 && Math.abs(here.L.v) < .05 && Math.abs(over.v) < .05) return false
       was.copy(at)
       return true
     },

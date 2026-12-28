@@ -32,5 +32,5 @@ export default {
   html: () => exhibit('graffiti', 'GRAFFITI', { nav: 'light', links: out('https://mesh-graffiti-demo.netlify.app/', 'graffiti.demo') + out('https://github.com/ltltalon/mesh-graffiti-demo', 'GitHub'), a: [0, 2], over: tools() }) + fold() + tech('graffiti'),
   stages: { graffiti: buildGraffiti, fold: buildFold },
   warm: () => pictures(),
-  mount: root => createDiagram(root, root),
+  mount: (el, site, view) => createDiagram(el, view),
 }

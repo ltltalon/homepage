@@ -26,12 +26,24 @@ export async function makeFace(model, id) {
   const bind = mesh.isSkinnedMesh
     ? mesh.skeleton.bones[0].matrixWorld.clone().multiply(mesh.skeleton.boneInverses[0])
     : mesh.matrixWorld
-  for (let i = 0; i < rest.count; i++) v.fromBufferAttribute(rest, i).applyMatrix4(bind).toArray(uvw, i * 3)
+  // Eye offset, eye level, mouth level and relative scale in the unposed geometry.
+  const layout = { value: id === 5 ? new T.Vector4(.584, 7.46, 6.802, 1) : new T.Vector4(.624, 7.279, 6.571, 1.044) }
+  // Smooth out the old sculpted lip ridge before skinning. Its normals
+  // would otherwise put a thin second smile across the moving teeth.
+  const normal = mesh.geometry.getAttribute('normal'), n = new T.Vector3(), cheek = new T.Vector3()
+  const { z: mouthY, w: scale } = layout.value
+  for (let i = 0; i < rest.count; i++) {
+    v.fromBufferAttribute(rest, i).applyMatrix4(bind).toArray(uvw, i * 3)
+    const x = v.x / scale, y = (v.y - mouthY) / scale
+    if (v.z < 1 || Math.abs(x) > .53 || y < -.31 || y > .15) continue
+    const k = 1 - T.MathUtils.smoothstep(Math.max(Math.abs(x) / .53, (y + .01) / .16, -y / .31), .68, 1)
+    cheek.set(x * 1.16, -.396 + .81 * y + .43 * Math.abs(x), 1).normalize()
+    n.fromBufferAttribute(normal, i).lerp(cheek, k).normalize()
+    normal.setXYZ(i, n.x, n.y, n.z)
+  }
   mesh.geometry.setAttribute('stampPosition', new T.BufferAttribute(uvw, 3))
   const bounce = { value: 0 }, paint = { value: map }
   const lids = { value: new T.Vector4() }, moods = { value: new T.Vector2() }
-  // Eye offset, eye level, mouth level and relative scale in the unposed geometry.
-  const layout = { value: id === 5 ? new T.Vector4(.584, 7.46, 6.802, 1) : new T.Vector4(.624, 7.279, 6.571, 1.044) }
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { paint, lids, moods, bounce, layoutFace: layout })
     shader.vertexShader = 'attribute vec3 stampPosition; varying vec3 vStamp;\n' +
@@ -46,6 +58,46 @@ export async function makeFace(model, id) {
         return texture2D(paint,p/vec2(776.,914.)).rgb;
       }
       float soft(float x,float a,float b) {return 1.-smoothstep(a,b,abs(x));}
+      // One contour from closed to laughing. Distances are in rest-pose units,
+      // so the cheek and jaw shapes can carry the paint through a turn.
+      vec3 mouth(vec3 skin, float x, float y, float aa) {
+        float open=smoothstep(.05,1.,moods.y);
+        float joy=max(moods.x,open);
+        float width=.276+.046*joy+.043*open;
+        float a=abs(x)/width;
+        float curve=max(0.,1.-a*a);
+        float end=.030+.023*joy;
+        float top=end-mix(.059+.014*joy,.022,open)*curve;
+        float tip=.005+.003*open;
+        float bottom=top-2.*tip-.195*open*(1.-a*a)*(1.+.23*min(a*a,1.));
+        float corner=length(vec2(abs(x)-width,y-end+tip));
+        float upper=y-top, lower=bottom-y;
+        float roundness=.057*open;
+        float blend=max(0.,roundness-abs(upper-lower));
+        float arc=max(upper,lower)+.25*blend*blend/(roundness+.001);
+        float cap=abs(x)-width;
+        float radius=max(0.,2.*tip-abs(arc-cap));
+        float edge=max(arc,cap)+.125*radius*radius/tip;
+        float lip=soft(a,.60,1.0);
+        // A soft crease at each end, warm upper lip and rolled lower edge.
+        skin*=1.-vec3(.14,.31,.37)*soft(corner,.008,.078);
+        skin=mix(skin,vec3(.73,.257,.149),lip*soft(upper,.006,.054)*mix(.57,.39,open));
+        skin=mix(skin,vec3(.976,.288,.202),lip*soft(lower,.015,.068)*.82);
+        skin+=vec3(.087,.064,.045)*lip*soft(lower-.027,.002,.018);
+        skin*=1.-vec3(.235,.402,.48)*soft(edge,0.,.021)*soft(a,.86,1.09);
+
+        vec3 inside=mix(vec3(.272,.048,.019),vec3(.067,.009,.006),smoothstep(0.,.22,open));
+        float tongue=length(vec2(x/.275,(y+.193)/.150));
+        inside=mix(inside,vec3(.688,.151,.129),open*soft(tongue,.10,1.));
+        // The jaw reveals a whole row of teeth under the lip. The lip casts
+        // a narrow shadow. Keep the enamel continuous in the smallest views.
+        float depth=-upper;
+        float enamel=.074*(1.-a*a*(.35+1.31*a*a))-.103*soft(open,0.,.218);
+        float teeth=smoothstep(-aa,aa,enamel-depth)*soft(a,.75,.897);
+        vec3 ivory=mix(vec3(.907,.738,.646),vec3(1.05,.965,.891),smoothstep(.0,.021,depth));
+        inside=mix(inside,ivory*(1.-.21*a*a),teeth);
+        return mix(skin,inside,1.-smoothstep(-aa,aa,edge));
+      }
       float relax=0., wool=0.;
       vec3 applyPrint(vec3 original){
         float scaleFace=layoutFace.w;
@@ -72,7 +124,7 @@ export async function makeFace(model, id) {
           float facePlane=depth+.44*pow(abs(x)/scaleFace,2.);
           float fringe=smoothstep(1.34,1.43,facePlane);
           float scalp=max(smoothstep(.56,.94,t),max(fringe,1.-smoothstep(.45,.87,depth)));
-          color+=density*scalp*vec3(.020,.016,.015);
+          color+=density*scalp*smoothstep(-.73,-.60,faceHeight)*vec3(.020,.016,.015);
           float r=abs(x)/scaleFace-.676;
           float arch=(scaleFace>1.02?.615:.62)-.82*r*r;
           float d=t-arch;
@@ -147,28 +199,27 @@ export async function makeFace(model, id) {
           color=mix(color,nose,noseArea*.81);
           relax=max(relax,noseArea*.9);
         }
-        // Isolated paint pulled across the back-neck seam during generation.
-        if(scaleFace<1.02 && z<-.17 && y>6.36 && y<6.79 && abs(x)<.83){
-           color=mix(color,min(color,vec3(.017,.013,.012)),smoothstep(.2,.418,-z));
+        if(scaleFace<1.02){
+          // The old bake includes black ragged threads on the skin of the nape.
+          float nape=soft(x,.407,.496)*soft(z+.192,.302,.386)*soft(y-6.496,.126,.156);
+          float rim=y-6.455-.445*x*x;
+          float skin=smoothstep(-.003,.004,rim)*soft(length(vec2(x,z)),.332,.348);
+          float height=smoothstep(6.396,6.561,y);
+          vec3 collar=vec3(.008,.006,.005);
+          color=mix(color,mix(collar,vec3(.743,.437,.316)*(.57+.4*height),skin),nape);
+          relax=max(relax,nape);
+          float cloth=soft(y-5.73,.653,.913)*soft(abs(x)-1.073,.435,.812);
+          float seam=soft(x,.042,.186)*soft(y-6.45,.23,.44)*smoothstep(.85,1.18,-z);
+          relax=max(relax,max(cloth*.89,seam*.92)*density);
         }
-        if(z>.85 && abs(m)<.373 && abs(q)<.87){
-          float radial=length(vec2(q/.521,(m+.014)/.218));
-          float edge=(1.-smoothstep(.765,1.15,radial))*smoothstep(.97,1.125,z);
-          float corners=soft(abs(q)-.36,.083,.159)*soft(m+.021,.072,.143)*smoothstep(1.01,1.15,z);
-          edge=max(edge,corners);
-          float openMouth=smoothstep(.05,.3,laugh);
-          vec2 st=vec2(207.+q*mix(411.,326.,max(smile,openMouth)),570.-m*366.);
-          vec3 upturn=printAt(clamp(st,vec2(6.,505.),vec2(404.,669.)));
-          color=mix(color,upturn,edge);
-          float broad=(1.-smoothstep(.68,1.099,length(vec2(q/.738,(m+.056)/.285))))*smoothstep(.914,1.117,z);
-          float reach=mix(465.,524.,step(1.02,scaleFace));
-          vec2 uv=vec2(284.+q*mix(345.,407.,step(1.02,scaleFace)),753.-m*reach/mix(.092,1.,laugh));
-          vec3 grin=printAt(clamp(uv,vec2(8.,685.),vec2(558.,897.)));
-          float border=soft(uv.x-284.,151.,212.)*smoothstep(684.,709.,uv.y)*(1.-smoothstep(889.,903.,uv.y));
-          vec3 lower=printAt(vec2(195.+q*78.,648.));
-          grin=mix(lower,grin,border);
-          if(scaleFace>1.02 && uv.y>780.)grin+=smoothstep(780.,827.,uv.y)*vec3(.057,.022,.017)*border;
-          relax=max(relax,max(broad*openMouth,edge)); color=mix(color,grin,broad*openMouth*max(border,soft(m,.136,.194)));
+        float aa=clamp(.56*length(fwidth(vec2(q,m))),.002,.028);
+        if(z>.85 && abs(m)<.421 && abs(q)<.73){
+          float zone=length(vec2(q/.623,(m+.031)/.368));
+          float mask=soft(zone,.739,1.12)*smoothstep(.91,1.108,z)*soft(max(m,0.),.092,.178);
+          vec3 base=vec3(.932,.584,.425)-vec3(.015,.048,.042)*smoothstep(.02,.23,-m);
+          vec3 skin=mix(color,base,soft(zone,.57,.93));
+          color=mix(color,mouth(skin,q,m,aa),mask);
+          relax=max(relax,mask);
         }
         return color;
       }
@@ -185,7 +236,7 @@ export async function makeFace(model, id) {
   }
 
   mesh.morphTargetDictionary = Object.fromEntries(channels.map((k, i) => [k, i]))
-  material.customProgramCacheKey = () => 'portraitTransfer3'
+  material.customProgramCacheKey = () => 'portraitTransfer4'
   material.needsUpdate = true
   function update({
     blinkL = 0, blinkR = 0, browL = 0, browR = 0, lookL = 0, lookR = 0, lookUp = 0, lookDown = 0,

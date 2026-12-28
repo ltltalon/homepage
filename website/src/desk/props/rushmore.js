@@ -101,7 +101,7 @@ export default async ({ renderer, calm }) => {
         brush(st, dt)
         speed -= 5.2 * Math.sin(angle) * dt // the weight of the handle
         speed *= Math.exp(-1.15 * dt); speed -= Math.sign(speed) * Math.min(Math.abs(speed), 0.35 * dt)
-        if (!calm && st.seen && !st.night && Math.abs(speed) < 0.02) idle += st.dt
+        if (!calm && st.seen && !st.ending && Math.abs(speed) < 0.02) idle += st.dt
         if (idle > wait) { idle = 0; wait = 7 + Math.random() * 5; motor = { t: 0, time: 2.1, from: angle, to: near(0, angle) + TAU } }
       }
       speed = clamp(speed, -FAST * 1.6, FAST * 1.6)

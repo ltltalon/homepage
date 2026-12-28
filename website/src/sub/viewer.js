@@ -57,8 +57,8 @@ export default {
   // if the robot never arrives, the comparison becomes a list, which is much shorter: everything below it has moved
   stages: { viewer: buildViewer, compare: () => { const build = buildCompare(); return ctx => build(ctx).catch(err => { setTimeout(() => host.sub.measure()); throw err }) } },
   warm: () => model('robot'),
-  mount(root, site) {
-    const diagram = createDiagram(root, root), told = [...root.querySelectorAll('.ba-told')]
+  mount(el, site, view) {
+    const diagram = createDiagram(el, view), told = [...el.querySelectorAll('.ba-told')]
     host = site // and not a function made in here: that would keep the closed page's elements alive
     return { ...diagram, measure(size) { diagram.measure?.(size); breakWell(told) } }
   },

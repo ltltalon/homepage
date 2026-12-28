@@ -12,5 +12,5 @@ export default {
   }) + tech('keychain'),
   stages: { keychain: buildKeychain },
   warm: warmKeychain,
-  mount: root => createDiagram(root, root),
+  mount: (el, site, view) => createDiagram(el, view),
 }

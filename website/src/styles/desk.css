@@ -1,9 +1,12 @@
 /* The room at the top of the page and at its end. `--long`: how many screens the camera travels, set by desk/index.js. */
 .desk { height: calc(100vh + var(--long, 9) * 100vh); height: calc(100svh + var(--long, 9) * 100svh); background: var(--page); color: var(--chalk); }
+.desk[data-hour=night] { background: var(--ink); } /* on the way from day to night, desk/paper.js has the colours */
 .desk .gl { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .desk .gl { touch-action: pan-y pinch-zoom; } } /* here the browser scrolls, not scroll/steps.js */
 .desk.is-pointing .gl { cursor: pointer; }
 .desk-word { position: absolute; inset: 84px var(--gut) auto; }
+.desk[data-hour=night] .desk-word { color: var(--page); }
+.desk-word .is-turning { color: transparent; -webkit-background-clip: text; background-clip: text; padding-block: .044em .03em; margin-block: -.03em; } /* the O is a little taller than the line */
 .desk-word:is(.is-gone, :not(.is-set)) { visibility: hidden; }
 
 .hero-copy { position: absolute; inset: auto var(--gut) 26px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; line-height: 1.45; }
@@ -13,14 +16,24 @@
 .hero-copy.on, .desk-all.on { opacity: 1; }
 /* written on the wall above the screen; the curtain begins at four fifths of the width */
 .desk-all { position: absolute; left: 35%; max-width: max(44%, 410px); top: 84px; color: var(--ink); line-height: 1.45; text-wrap: balance; pointer-events: none; }
+.desk[data-hour=night] .desk-all { color: var(--chalk); }
 .desk-all.on-blue { left: var(--gut); max-width: none; } /* or, on a slim screen, on the page above the roof: desk/flight.js */
 .desk-all.on-blue, .no-gl .desk-all { color: var(--chalk); }
+
+/* Day or night, by the room: under the end of the big name, where the sun is. Written like the languages in the bar. */
+.hour { position: absolute; right: var(--gut); top: calc(var(--foot, 40vh) + 20px); display: flex; align-items: center; gap: .5em; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; }
+.is-ready .hour.on { opacity: 1; visibility: visible; transition: opacity .35s; }
+.hour::before { content: ''; position: absolute; inset: -14px -10px; } /* room for a finger */
+.hour span { opacity: .6; transition: opacity .3s; }
+.hour:hover span, .hour[aria-pressed=false] .hour-day, .hour[aria-pressed=true] .hour-night { opacity: 1; }
+.hour svg { width: .95em; height: .95em; fill: currentColor; overflow: visible; }
 
 .end { position: relative; height: 100vh; height: 100svh; background: var(--ink); color: var(--chalk); box-shadow: 0 -1px var(--ink); } /* the shadow hides the hairline a fractional page height leaves above it */
 .end-copy { position: absolute; left: var(--gut); bottom: 26px; }
 
 @media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
   .hero-copy { display: block; }
+  .hour { top: calc(var(--hero) + .2em); } /* within reach of a thumb, in line with the first words */
   .hero-hint { text-align: left; margin-top: 1.4em; }
   .hero-hint br { display: none; }
   .desk-all { left: var(--gut); right: var(--gut); max-width: none; top: 72px; }
@@ -40,7 +53,7 @@
 
 /* Without WebGL the desk is a printed page: the name, the introduction, and the cards. */
 .no-gl .desk { height: auto; }
-.no-gl :is(.desk, .end) :is(canvas, .hero-hint, .tag) { display: none; }
+.no-gl :is(.desk, .end) :is(canvas, .hero-hint, .hour, .tag) { display: none; }
 .no-gl .desk .pin { position: relative; height: auto; padding: calc(84px + min(32vh, 29vw) + 40px) var(--gut) 60px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .no-gl :is(.hero-copy, .desk-all, .card) { position: relative; inset: auto; width: auto; opacity: 1; pointer-events: auto; translate: none; }
 .no-gl .desk-all { grid-column: 2 / -1; max-width: none; }

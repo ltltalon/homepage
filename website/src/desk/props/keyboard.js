@@ -65,7 +65,7 @@ export default async ({ go, open }) => {
       if (hover && !hover.who && !here) hover = null
       ray.setFromCamera(st.pointer, st.camera)
       if (st.held && here) board.slide(ray.ray, st.drag.x)
-      board.aim(!calm && st.pointer.over && !st.night && still < 4 ? ray.ray : null)
+      board.aim(!calm && st.pointer.over && !st.ending && still < 4 ? ray.ray : null)
 
       /* a greeting when the desk comes into view, a few words when nobody types */
       if (!calm) {

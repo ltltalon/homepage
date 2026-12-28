@@ -140,10 +140,11 @@ export function createEngine() {
 
   let place = 0, moved = 0 // where the page was scrolled to, and when that last changed
   const waits = !aside(renderer)
+  let hushed = false // a project page is coming or going: nothing new is made meanwhile (sub/shell.js)
   /** Wait for a good moment to bring something new to the graphics card: where that would stop the page, until it has stood still for a third of a second, but no longer than three. */
   async function lull() {
     const since = performance.now()
-    while (waits && performance.now() - moved < 330 && performance.now() - since < 3000) await new Promise(requestAnimationFrame)
+    while (hushed || (waits && performance.now() - moved < 330 && performance.now() - since < 3000)) await new Promise(requestAnimationFrame)
   }
 
   // The graphics card can lose everything it was given: when its driver starts again, or on a phone that needs the memory for something else. Much of it the card had drawn itself, once, and nobody else has it.
@@ -197,9 +198,48 @@ export function createEngine() {
   function remove(stage) {
     stages.splice(stages.indexOf(stage), 1)
     stage.gone = true
+    close(stage)
+  }
+  function close(stage) {
     stage.view?.dispose?.()
     stage.view?.scene?.traverse(o => { if (o.isLight) o.dispose() }) // three keeps a light's shadow map until it is told
     stage.view = null
+  }
+
+  /** What the graphics card holds for a stage. What it has drawn itself is not in the list: nobody could give it that again. */
+  function uses({ scene }) {
+    const all = new Set(), seen = new Set(), take = x => { if (x?.isTexture && !x.isRenderTargetTexture) all.add(x) }
+    scene.traverse(o => {
+      if (o.geometry) all.add(o.geometry)
+      for (const m of [o.material ?? [], o.customDepthMaterial ?? []].flat()) {
+        if (seen.has(m)) continue
+        seen.add(m); Object.values(m).forEach(take)
+        for (const u of Object.values(renderer.properties.get(m).uniforms ?? m.uniforms ?? {})) take(u?.value)
+      }
+    })
+    return all
+  }
+  /** A stage that is out of sight gives back its canvas and its shadow maps, 50 to 150 megabytes. It gets them again with its next picture. */
+  function sleep(stage) {
+    if (!stage.asleep) { stage.asleep = true; stage.canvas.width = stage.canvas.height = 0 }
+    stage.view?.scene.traverse(({ shadow }) => { if (shadow?.map) { shadow.map.dispose(); shadow.map = null; shadow.needsUpdate = true } })
+  }
+  /** Puts a stage to rest that is far away: its picture goes, and everything on the graphics card that no other stage uses. The models stay in memory, and when it comes near again it is built anew. */
+  function rest(stage) {
+    if (!stage.view) return
+    const own = uses(stage.view)
+    for (const s of stages) if (s !== stage && s.view) for (const x of uses(s.view)) own.delete(x)
+    close(stage)
+    for (const x of own) x.dispose()
+    stage.section.classList.remove('is-ready'); sleep(stage)
+  }
+
+  /** Hands a stage over to the graphics card ahead of its first picture, which would otherwise stop the page: a texture at every step, and in the end a picture nobody sees. */
+  function* warm(stage) {
+    for (const x of uses(stage.view)) if (x.isTexture) { renderer.initTexture(x); yield }
+    stage.view.update(stage.state)
+    renderer.render(stage.view.scene, stage.view.camera)
+    sleep(stage)
   }
 
   function bindPointer(stage) {
@@ -250,7 +290,8 @@ export function createEngine() {
       let dpr = Math.min(devicePixelRatio || 1, 2) * quality
       dpr = Math.min(dpr, Math.sqrt(MAX_PIXELS / (w * h)))
       const pw = Math.round(w * dpr), ph = Math.round(h * dpr)
-      if (s.canvas.width !== pw || s.canvas.height !== ph) { s.canvas.width = pw; s.canvas.height = ph }
+      s.px = [pw, ph]
+      if (!s.asleep && (s.canvas.width !== pw || s.canvas.height !== ph)) { s.canvas.width = pw; s.canvas.height = ph }
       s.w = w; s.h = h
       Object.assign(s.state, { w, h, aspect: w / h, portrait: w / h < 0.85, low: is(LOW), floor: s.section.querySelector('.cap')?.offsetTop ?? h })
       s.view?.resize?.(s.state)
@@ -258,7 +299,7 @@ export function createEngine() {
   }
 
   async function ensure(stage) {
-    if (stage.view || stage.loading || stage.failed) return
+    if (stage.view || stage.loading || stage.failed || hushed) return
     stage.loading = true
     try {
       const view = await stage.build({ renderer, env: studioEnv(renderer), stage, lull })
@@ -285,12 +326,13 @@ export function createEngine() {
     dt = Math.min(0.1, since); since = 0
     pace(); drew = 0; empty = false
     for (const s of stages) {
-      const y = s.root ? at.top : at.home
-      if (y == null) continue
+      const y = s.at !== undefined ? s.at : s.root ? at.top : at.home // `at`: a project page that is coming or going has a place of its own, null while it waits (sub/leaf.js)
+      if (y == null || s.off) continue // `off`: the part of the page it belongs to keeps it out of the picture
       const near = y + vh > s.top - vh * s.preload && y < s.top + s.height + vh * 0.6
       if (near) ensure(s)
       const top = s.top - y, bottom = top + s.height
       if (!s.view || bottom <= 0 || top >= vh) continue
+      if (s.asleep) { s.asleep = false; [s.canvas.width, s.canvas.height] = s.px }
       const st = s.state
       st.t = t; st.dt = dt
       st.p = clamp((y - s.top) / Math.max(1, s.height - s.h))
@@ -300,14 +342,16 @@ export function createEngine() {
       if (!st.drag.on) { st.drag.vx *= 0.9; st.drag.vy *= 0.9 }
       const { width, height } = s.canvas
       if (renderer.domElement.width !== width || renderer.domElement.height !== height) renderer.setSize(width, height, false)
+      const undo = s.pose?.(s.view, st) // the camera is somewhere else for this one picture, while the thing makes its entrance (sub/entry.js)
       renderer.render(s.view.scene, s.view.camera)
+      undo?.()
       s.ctx.globalCompositeOperation = 'copy'
       s.ctx.drawImage(renderer.domElement, 0, 0)
       drew++
     }
   }
 
-  return { renderer, stages, add, remove, measure, frame, ensure, lull, letGo: () => stages.forEach(s => s.letGo()) }
+  return { renderer, stages, add, remove, sleep, rest, warm, measure, frame, ensure, lull, hush: on => { hushed = on }, letGo: () => stages.forEach(s => s.letGo()) }
 }
 
 /* ---------- drag to turn ---------- */

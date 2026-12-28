@@ -46,8 +46,10 @@ export function buildWindow(parts) {
   /* ---------- glass ---------- */
   const glass = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.05, depthWrite: false, toneMapped: false }); glass.userData.noShadow = true
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(split - L, TOP - LOW), glass); pane.position.set((L + split) / 2, (LOW + TOP) / 2, DEEP)
+  // At night the page is ink, and the opening would be a black hole. The sky keeps some of the blue.
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(RT - L + 0.6, TOP - LOW + 0.6), new THREE.MeshBasicMaterial({ color: 0x002fa7, transparent: true, depthWrite: false, toneMapped: false })); sky.position.set((L + RT) / 2, (LOW + TOP) / 2, DEEP - 0.3); sky.visible = false; sky.renderOrder = -1
 
-  const cloth = hangCurtain(), object = new THREE.Group(); object.add(leaf, pane, cloth.object)
+  const cloth = hangCurtain(), object = new THREE.Group(); object.add(leaf, pane, sky, cloth.object)
   const touch = new THREE.Mesh(new THREE.BoxGeometry(RT - L + 0.3, TOP - LOW + 0.3, 0.5)); touch.position.set((L + RT) / 2, (LOW + TOP) / 2, R.back); touch.visible = false
   const swing = spring(0.9, 0.22, 0.34)
   let moving = true
@@ -58,6 +60,7 @@ export function buildWindow(parts) {
     /** `st.drawn`: how far the curtain is drawn, 0 to 1. `st.gust`: how hard somebody rushes past. True while the casement moves. */
     update(st) {
       cloth.update(st)
+      sky.visible = st.ink > 0 && !st.ending; sky.material.opacity = st.ink
       if (!moving) return false
       swing.step(st.dt); if (swing.x < 0) { swing.x = 0; swing.v *= -0.3 }
       leaf.rotation.y = -swing.x; moving = !swing.still

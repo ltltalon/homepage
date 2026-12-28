@@ -38,33 +38,34 @@ export function buildFigure({ chair, warm }) {
     /** Resolves when his file has arrived, or will not. */
     came,
     get moving() { return late },
-    /** A touch: by day the chair spins, in the evening he turns round to wave. */
+    /** A touch spins the chair at the opening, or makes him wave at the end. */
     poke(st) {
       if (calm) { reacted = !reacted; return }
       if (st.ending) wave = st.t + 4.6
       motion?.poke(st.t, !st.ending)
     },
     update(st) {
-      const outside = !inside(st.u) || !!st.ending, view = st.ending ? 2 : +outside; let moved = false
+      const outside = !inside(st.u) || !!st.ending, view = st.ending ? 2 : +outside
+      let moved = object.visible !== outside
       object.visible = chair.visible = outside
       if (view && st.t - seen[view] > 0.3) motion?.settle() // he has gone on working while the visitor was somewhere else
       seen[view] = st.t
       if (motion && born < 0) born = st.t
       if (motion && outside) {
-        const night = st.ending, age = st.t - born, here = calm || age > 0.75, hello = night ? +(st.t < wave) : +(st.u < 0.09 && here)
+        const end = st.ending, age = st.t - born, here = calm || age > 0.75, hello = end ? +(st.t < wave) : +(st.u < 0.09 && here)
         if (hello && !greeted) motion.greet(st.t + 0.35)
         greeted = !!hello
-        away = calm ? hello : damp(away, night ? hello : 1 - ease(span(st.u, 0.03, 0.3)), 30, st.dt)
+        away = calm ? hello : damp(away, end ? hello : 1 - ease(span(st.u, 0.03, 0.3)), 30, st.dt)
         // he lands in the chair, and the chair gives
         const h = calm ? 0 : Math.max(0, 3.4 - 48 * age * age); object.position.y = SEAT[1] + h; object.scale.setScalar(calm ? 1 : ease(span(age, 0, 0.12)) * 0.4 + 0.6)
         if (late && h === 0) { late = false; if (!calm) motion.land(); moved = true }
-        dusk?.(night)
+        dusk?.(st.night)
         // `face` is where the camera stands, seen from the chair; with reduced motion he holds still
         moved = motion.update({
           t: calm ? 0 : st.t, dt: calm ? 0.1 : st.dt,
-          side: (night ? 1.45 : here ? 1.85 : 0) * away,
-          face: Math.PI + THREE.MathUtils.degToRad(night ? END.az : STOPS[0].az),
-          up: 0.145, gaze: st.sway, hello, night, quiet: calm, react: reacted,
+          side: (end ? 1.45 : here ? 1.85 : 0) * away,
+          face: Math.PI + THREE.MathUtils.degToRad(end ? END.az : STOPS[0].az),
+          up: 0.145, gaze: st.sway, hello, night: end, quiet: calm, react: reacted,
         }) || h > 0 || moved
         head.position.copy(motion.rig.rest.head.node.getWorldPosition(center)).sub(touch.position)
         head.position.y += 1.98
@@ -73,7 +74,7 @@ export function buildFigure({ chair, warm }) {
       // on a squarer screen the camera stands so far back that the arms would end in mid-air
       const wide = st.aspect > 1.3
       if (wide && !asked) reach(outside)
-      if (hands) moved = hands.update({ t: st.t, dt: st.dt, show: +(!outside && st.u < 1.14 && wide), there: st.u < 0.64, mouse: +(st.u > 0.9), slide: st.slide, press: +(st.drag.on && st.u > 0.8) }) || moved
+      if (hands) moved = hands.update(st, !outside && wide) || moved
       return moved
     },
   }

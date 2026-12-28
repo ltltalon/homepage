@@ -15,6 +15,7 @@ export const deskPage = () => `
       </div>
       ${t('desk.hint', 'p', 'class="hero-hint"')}
     </div>
+    <button class="hour" type="button" aria-pressed="false" data-stop="intro" data-at="intro">${t('desk.day', 'span', 'class="hour-day" aria-hidden="true"')}<svg viewBox="-6 -6 12 12" aria-hidden="true"><path/></svg>${t('desk.night', 'span', 'class="hour-night"')}</button>
     <div class="desk-all" data-stop="desk">
       ${t('desk.all', 'p', 'class="hero-hi"')}
       ${t('desk.mine', 'p')}

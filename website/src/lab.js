@@ -8,7 +8,7 @@ import { start } from './site.js'
 
 const q = new URLSearchParams(location.search), names = (q.get('part') ?? 'desk').split(',')
 const load = { desk: () => import('./desk/index.js'), hall: () => import('./hall/index.js'), arch: () => import('./arch/index.js'), about: () => import('./about/index.js') }
-const print = { desk: () => import('./desk/page.js').then(m => m.deskPage()), hall: () => import('./hall/page.js').then(m => m.hallPage()), arch: () => import('./arch/page.js').then(m => m.archPage()), about: () => import('./about/page.js').then(m => m.aboutPage()), end: () => import('./desk/page.js').then(m => m.endPage()) }
+const print = { desk: () => import('./desk/page.js').then(m => m.deskPage()), work: () => import('./work/page.js').then(m => m.workPage()), hall: () => import('./hall/page.js').then(m => m.hallPage()), arch: () => import('./arch/page.js').then(m => m.archPage()), about: () => import('./about/page.js').then(m => m.aboutPage()), end: () => import('./desk/page.js').then(m => m.endPage()) }
 
 document.body.insertAdjacentHTML('afterbegin', frame((await Promise.all(names.map(n => print[n]()))).join('')))
 const parts = Object.fromEntries(await Promise.all(names.filter(n => load[n]).map(async n => [n, await load[n]()])))
