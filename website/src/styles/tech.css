@@ -1,0 +1,113 @@
+/* The technical part of a project page. Two colours: the project's dark one and its light one, the other way round from the stage above. */
+.tech { background: var(--fg); color: var(--bg); position: relative; }
+.tech h3 { font-size: var(--head); font-weight: 900; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+html[lang=en] .tech .zh, html:not([lang=en]) .tech .en { display: none; }
+html:not([lang=en]) :is(.tech-mine, .fix-was, .won-say) { text-wrap: balance; }
+html:not([lang=en]) .is-whole { word-break: keep-all; } /* not inside a word: lines.js */
+
+/* ---------- what I did, and with what ---------- */
+.tech-top { min-height: 100vh; min-height: 100svh; padding: 100px var(--gut) 40px; display: flex; flex-direction: column; justify-content: space-between; gap: 9vh; }
+.tech-mine { font-size: clamp(24px, calc(1.9vw + 2.4vh), 62px); font-weight: 800; line-height: 1.24; letter-spacing: -.015em; max-width: 25em; text-wrap: pretty; }
+.towers { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 3px; align-items: end; }
+.tower { display: flex; flex-direction: column-reverse; gap: 3px; }
+.tower dt { font-size: clamp(15px, 1.35vw, 25px); font-weight: 800; line-height: 1.25; border-top: 10px solid; margin: 3px -3px 0 0; padding: .7em 0 0; } /* one line under the whole street */
+.tower:last-child dt { margin-right: 0; }
+.tower dd { margin: 0; background: var(--bg); color: var(--fg); font-size: clamp(16px, 1.5vw, 27px); font-weight: 700; letter-spacing: -.01em; line-height: 1.2; padding: .5em .55em .52em; }
+
+/* ---------- the plan ---------- */
+.tech-body { display: grid; grid-template-columns: minmax(0, 1fr); } /* plan and problems share one cell, and the plan stays inside it to the end */
+.tech-body > * { grid-area: 1 / 1; }
+.tech-map { position: sticky; top: 54px; align-self: start; height: calc(100vh - 54px); height: calc(100svh - 54px); pointer-events: none; }
+.map { position: absolute; inset: 0; }
+.map-in { position: absolute; inset: 0 var(--gut); }
+.map h3 { position: absolute; left: 0; top: 10px; }
+.map-draw { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; }
+.map-draw .wall-out { stroke-width: var(--wall); stroke-linecap: square; stroke-dasharray: var(--ink); }
+.map-draw .wall-in { stroke-width: var(--thin); stroke-linecap: square; stroke-dasharray: var(--ink); }
+.map-draw :is(.lit, .hover) { fill: currentColor; stroke: none; }
+.map-draw .hover { opacity: .16; }
+.map-draw .inside { color: var(--fg); }
+.map-draw .trees path { stroke-width: 1.2; stroke-linejoin: round; }
+.map-draw :is(.trees, #lines) { opacity: var(--grown); }
+/* The lines are drawn twice, the second time in the dark colour across the lit room. In the copy only selectors without parents count. */
+.ln-glass, .ln-swing { stroke-width: 1.2; }
+.ln-way { stroke-width: 3; stroke-linecap: round; stroke-dasharray: 0 9; }
+.ln-leaf { stroke-width: 3; }
+.ln-arrow { fill: currentColor; stroke: none; }
+
+.room { position: absolute; left: 0; top: 0; text-align: left; pointer-events: auto; font-size: clamp(13px, min(1.22vw, 2vh), 22px); line-height: 1.35; opacity: var(--grown); transition: color .14s .03s; }
+.room.on { color: var(--fg); }
+.room:focus-visible { outline-offset: -12px; }
+.room-in { position: absolute; left: calc(var(--wall) / 2 + var(--gap) * .7); top: calc(var(--wall) / 2 + var(--gap) * .6); display: grid; grid-template-columns: minmax(0, 1fr); gap: .1em; }
+.room b { font-size: 1.12em; font-weight: 800; line-height: 1.2; word-break: keep-all; text-wrap: balance; } /* a Chinese name rather reaches into the free lane than breaks in two */
+.room i { font-style: normal; font-weight: 600; font-size: .86em; }
+.room span span { font-weight: 500; font-size: .92em; margin-top: .35em; text-wrap: pretty; opacity: var(--say); }
+.is-aside .room:not(.on) span span, .room.is-short span span { opacity: 0; transition: opacity .12s; }
+.is-aside .room.on span span { transition: opacity .3s .2s; }
+.spot { position: absolute; left: 0; top: 0; translate: -50% 0; text-align: center; font-size: clamp(13px, 1.1vw, 20px); font-weight: 800; line-height: 1.25; opacity: var(--grown); text-wrap: balance; }
+.spot span { background: var(--fg); -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: 0 .25em; } /* the words interrupt the dotted line, as on any drawing */
+button.spot { pointer-events: auto; }
+
+.map-things { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.map-things i { position: absolute; left: 0; top: 0; height: var(--s); width: calc(var(--s) * var(--r, 1)); margin: calc(var(--s) / -2) 0 0 calc(var(--s) * var(--r, 1) / -2); transform: scale(0); will-change: transform; }
+
+/* ---------- the problems ---------- */
+.tech-list { position: relative; margin-left: 63%; padding: 165vh var(--gut) 36vh 0; padding-block: 165svh 36svh; pointer-events: none; }
+.tech-list > * { pointer-events: auto; }
+.tech-list ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22vh; margin-top: 7vh; }
+.fix { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; }
+.fix-in { position: relative; padding-left: 38px; }
+.fix-wall { position: absolute; inset: .3em auto .3em 0; width: 11px; display: flex; flex-direction: column; --b: 0; }
+.fix-wall i { flex: 1; background: currentColor; margin-bottom: -1px; transform: translate(calc(var(--x) * var(--b)), calc(var(--y) * var(--b))) rotate(calc(var(--t) * var(--b))) scaleY(calc(1 - var(--b) * .22)); }
+.fix-wall i:nth-child(1) { --x: 1px; --y: -3px; --t: 3deg; }
+.fix-wall i:nth-child(2) { --x: -7px; --y: 2px; --t: -13deg; }
+.fix-wall i:nth-child(3) { --x: 9px; --y: 4px; --t: 21deg; }
+.fix-wall i:nth-child(4) { --x: -3px; --y: 7px; --t: -34deg; }
+.fix-wall i:nth-child(5) { --x: 8px; --y: 5px; --t: 14deg; }
+.fix-wall i:nth-child(6) { --x: -2px; --y: 1px; --t: -5deg; }
+.fix-at b { font-weight: 800; display: block; }
+.fix-at span { display: none; }
+.fix-was { font-size: clamp(20px, 1.75vw, 32px); font-weight: 800; line-height: 1.3; letter-spacing: -.01em; margin-top: .35em; text-wrap: pretty; }
+.fix-did { margin-top: .9em; text-wrap: pretty; }
+
+.won-n b { font: 1000 clamp(64px, 7.4vw, 142px)/.76 var(--display); letter-spacing: -.01em; }
+.won-n i { font-style: normal; font-weight: 800; font-size: clamp(18px, 1.7vw, 32px); margin-left: .35em; }
+.won-n sup { font-size: .56em; vertical-align: .62em; line-height: 0; margin-left: .04em; }
+.won-n p { white-space: nowrap; position: absolute; left: 14px; bottom: 16px; }
+.won-n.is-one p { position: static; }
+.won-was { position: relative; display: block; width: max-content; font-weight: 800; }
+.won-was[style^=right] { margin-left: auto; }
+.won-bar { position: relative; height: clamp(88px, 9.4vw, 180px); border: 2px solid; }
+.won-fill { position: absolute; inset: -2px auto -2px -2px; overflow: hidden; background: var(--bg); color: var(--fg); }
+.won-fill p { left: 16px; bottom: 18px; }
+.won-say { font-weight: 700; margin-top: .7em; text-wrap: balance; }
+.won-say.is-solid { background: var(--bg); color: var(--fg); font-size: clamp(20px, 1.75vw, 32px); font-weight: 800; line-height: 1.25; letter-spacing: -.01em; padding: .8em .8em .85em; margin-top: 0; width: fit-content; }
+.won-say.is-wide { width: auto; }
+
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
+  .tech-top { padding-top: 84px; gap: 7vh; }
+  .towers { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 26px; }
+  .tower dt { border-top-width: 7px; }
+  .tower:nth-child(2n) dt { margin-right: 0; }
+  .tower dd { font-size: 15px; }
+  .tech-map { z-index: 2; }
+  .map { inset: 0 0 auto; overflow: hidden; background: var(--fg); }
+  .map::after { content: ''; position: absolute; inset: auto 0 0; height: 5px; background: var(--bg); } /* where the drawing is cut */
+  .room { font-size: 13px; }
+  .room b { font-size: 14px; letter-spacing: -.01em; }
+  .room span span { display: none; }
+  .tech-list { margin-left: 0; padding: var(--start, 115svh) var(--gut) 24svh; }
+  .tech-list ol { gap: 12vh; margin-top: 4vh; }
+  .fix-at span { display: block; font-weight: 500; font-size: .94em; margin-bottom: .9em; text-wrap: balance; }
+}
+@media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways: diagram.js */
+  .tech-body > * { grid-area: auto; }
+  .tech-map { position: relative; top: 0; height: var(--flat, 460px); }
+  .map { inset: 0; overflow: visible; background: none; }
+  .map::after { display: none; }
+  .room span span { display: block; }
+  .tech-list { margin-left: 0; padding: 44px var(--gut) 60px; }
+  .tech-list ol { gap: 56px; margin-top: 34px; }
+  .fix { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5vw; align-items: center; }
+  .fix-at span { display: none; }
+}

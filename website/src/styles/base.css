@@ -1,0 +1,115 @@
+/* Shared by every part: fonts, colours, giant type, top bar, stages. */
+@font-face { font-family: 'RF Display'; src: url('/fonts/roboto-flex-display.woff2') format('woff2'); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
+@font-face { font-family: 'RF Text'; src: url('/fonts/roboto-flex-text.woff2') format('woff2'); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
+
+:root {
+  --text: 'RF Text', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --display: 'RF Display', 'Noto Sans SC Variable', 'PingFang SC', sans-serif;
+  --gut: clamp(18px, 2.2vw, 40px);
+  --ink: #120806;
+  --page: #002fa7; /* Klein blue: what the models stand on. Words on it are in chalk */
+  --chalk: #fff6ec;
+  --head: clamp(26px, 2.5vw, 44px);
+  --out: cubic-bezier(.2, .8, .2, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html { scroll-padding-top: 62px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+body { font: 600 clamp(15px, 1.18vw, 19px)/1.5 var(--text); color: var(--ink); background: var(--page); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+img { display: block; max-width: 100%; height: auto; }
+img[data-missing] { visibility: hidden; }
+img[data-missing="3"] { display: none; }
+ul, ol { list-style: none; padding: 0; }
+h2, h3 { font: inherit; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+[tabindex="-1"]:focus-visible { outline: 0; } /* a part of the page the keyboard goes on from, not something to press */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: fixed; left: 12px; top: -60px; background: #fff; color: var(--ink); padding: 10px 14px; z-index: 99; }
+.skip:focus { top: 12px; }
+.tall { position: fixed; top: 0; width: 0; height: 100vh; height: 100svh; visibility: hidden; } /* how tall the page is laid out: site.js */
+.probe { position: fixed; left: 0; top: -999px; visibility: hidden; white-space: pre; font: 1000 200px/1 var(--display); }
+
+/* Giant Latin line. The line box is exactly as tall as the capitals, so lines stack like bricks. */
+.fit { display: block; white-space: nowrap; font: 1000 40px/.711 var(--display); letter-spacing: .008em; padding-top: .014em; }
+.one { display: block; }
+.many { display: none; }
+html[lang=en] [data-upper] { text-transform: uppercase; }
+
+.go { display: inline-flex; align-items: center; gap: .4em; border-bottom: 2px solid currentColor; padding-bottom: 1px; font-weight: 700; }
+.go svg { width: .72em; height: .72em; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.if-touch { display: none; }
+@media (hover: none) { .if-keys { display: none; } .if-touch { display: inline; } }
+
+/* ---------- top bar ---------- */
+.nav { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; gap: 2.2em; padding: 18px var(--gut); font-size: 15px; pointer-events: none; }
+.nav > * { pointer-events: auto; transition: color .25s; }
+.nav-mark { font: 1000 19px/1.2 var(--display); font-variation-settings: 'wdth' 120; letter-spacing: -.01em; margin-right: auto; }
+.nav nav { display: flex; gap: 1.9em; white-space: nowrap; }
+.nav[data-mark=light] .nav-mark, .nav[data-menu=light] > :not(.nav-mark) { color: var(--chalk); }
+/* A veil behind either half, where the picture leaves neither ink readable: desk/index.js. */
+.nav::before, .nav::after { content: ''; position: absolute; z-index: -1; opacity: 0; transition: opacity .35s; }
+.nav::before { inset: 0 50% -60% 0; background: linear-gradient(var(--veil-mark, transparent) 30%, transparent); mask: linear-gradient(90deg, #000 40%, transparent); }
+.nav::after { inset: 0 0 -60% 25%; background: linear-gradient(var(--veil-menu, transparent) 30%, transparent); mask: linear-gradient(270deg, #000 62%, transparent); }
+.nav[data-veil~=mark]::before, .nav[data-veil~=menu]::after { opacity: .92; }
+.lang { white-space: nowrap; }
+.lang b { font-weight: 600; opacity: .75; }
+.lang b.on { opacity: 1; font-weight: 800; }
+.lang i { font-style: normal; opacity: .55; margin: 0 .3em; }
+
+/* ---------- stages: a tall section, a picture pinned to the screen, words around it ---------- */
+.stage { position: relative; }
+.pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.gl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.gl.is-held { cursor: grabbing; }
+.is-live .gl { opacity: 0; transition: opacity .35s; }
+.is-ready .gl { opacity: 1; }
+
+.ex { height: 320vh; background: var(--bg); color: var(--fg); }
+.word { position: absolute; left: var(--gut); top: clamp(60px, 9vh, 84px); font: 1000 200px/.711 var(--display); letter-spacing: .008em; padding-top: .014em; white-space: pre; color: var(--word); pointer-events: none; }
+.cap { position: absolute; inset: auto var(--gut) 26px; display: grid; grid-template-columns: 1fr minmax(260px, 23em); align-items: end; pointer-events: none; }
+.cap a { pointer-events: auto; }
+.cap-l { justify-self: start; }
+.cap h2 { font-size: var(--head); font-weight: 900; line-height: 1.2; letter-spacing: -.01em; margin-bottom: .3em; }
+.notes { display: grid; }
+.note { grid-area: 1 / 1; align-self: end; opacity: 0; transform: translateY(14px); transition: opacity .35s, transform .55s var(--out); }
+.note.on { opacity: 1; transform: none; }
+.links { margin-top: .9em; display: flex; flex-wrap: wrap; gap: .3em 1.4em; }
+
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) { /* one column: lib/screen.js */
+  .one { display: none; }
+  .many { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .nav { gap: 0; padding-block: 15px; font-size: 14px; }
+  .nav nav { gap: 1.05em; margin-right: 1.05em; }
+  html[lang=en] .nav nav { gap: .85em; margin-right: .85em; font: 640 13.5px/1.5 var(--display); font-variation-settings: 'wdth' 88; }
+  .nav-mark { font-size: 16px; }
+  html[lang=en] .nav .lang :is(b.on, i) { display: none; } /* no room for both: show the one to switch to */
+  html[lang=en] .nav .lang b { opacity: 1; }
+  .cap { grid-template-columns: 1fr; gap: .7em; inset-block-end: 20px; }
+  .cap h2 { margin-bottom: .1em; }
+  .word { top: 56px; }
+}
+@media (max-width: 374px) { html[lang=en] .nav nav { gap: .65em; margin-right: .65em; font-size: 12.5px; } }
+@media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways: lib/screen.js */
+  .nav { gap: 1.7em; padding-block: 13px; font-size: 14px; }
+  .nav nav { gap: 1.5em; }
+  .nav-mark { font-size: 17px; }
+  .word { top: 56px; }
+  .cap { grid-template-columns: 1fr 19em; bottom: 16px; font-size: 13px; line-height: 1.4; }
+  .cap h2 { font-size: 20px; }
+}
+
+/* ---------- fallbacks ---------- */
+.gl-failed, .gl-flat { display: none; }
+.is-failed .gl-failed { display: block; position: absolute; inset: 42% var(--gut) auto; }
+/* Without WebGL a stage is a printed page: the word, what it is about, and all the notes one below the other. */
+.no-gl .gl { display: none; }
+.no-gl .gl-flat { display: block; }
+.no-gl .note { grid-area: auto; opacity: 1; transform: none; margin-top: .8em; }
+.no-gl .sub .ex { height: auto; }
+.no-gl .sub .pin { position: relative; height: auto; padding: 72px var(--gut) 60px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; }
+.no-gl .sub :is(.word, .cap) { position: static; }
+.no-gl .sub .cap { align-items: start; }
+.no-gl .ex-sandbox .gl-flat { position: absolute; inset: 42% var(--gut) auto; }
+@media (min-width: 481px) and (max-height: 480px) { .no-gl .ex-sandbox .gl-flat { inset: 54% 50% auto var(--gut); } }
+@media (prefers-reduced-motion: reduce) { .note { transition: none; } }

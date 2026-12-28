@@ -1,0 +1,17 @@
+/* The exhibition building between the room and the drawings. `--long`: how many screens the camera travels, set by hall/index.js. The words at its first stop and the cards are those of the room: desk.css, cards.css. */
+.hall { height: calc(100vh + var(--long, 9) * 100vh); height: calc(100svh + var(--long, 9) * 100svh); background: var(--page); color: var(--chalk); }
+.hall .gl { touch-action: none; }
+@media (prefers-reduced-motion: reduce) { .hall .gl { touch-action: pan-y pinch-zoom; } }
+.hall.is-pointing .gl { cursor: pointer; }
+.hall-word { position: absolute; inset: 84px var(--gut) auto; }
+.hall-word:is(.is-gone, :not(.is-set)) { visibility: hidden; }
+.hall-word .fit ~ .fit, .hall-word.in-two .fit:first-child { display: none; }
+.hall-word.in-two .fit ~ .fit { display: block; } /* ARCHI / TECTURE, on an upright screen */
+/* On an upright screen a room is seen with the floors above and below it, and no ink is readable on all that steel: the top bar gets a band in the colour of the room, like the card. It stays under the bar until the exhibition has scrolled away. */
+.hall-band { position: sticky; top: 0; z-index: 2; display: block; height: var(--high, 0); margin-bottom: calc(-1 * var(--high, 0px)); translate: 0 -101%; visibility: hidden; pointer-events: none; transition: translate .4s cubic-bezier(.3, 0, .2, 1), background-color .3s, visibility 0s .4s; }
+.hall-band.on { translate: 0; visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .hall-band { transition: none; } }
+.no-gl .hall { display: none; } /* then the drawings speak for themselves */
+
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) { .hall-word { top: 72px; } }
+@media (min-width: 481px) and (max-height: 480px) { .hall-word { top: 58px; } }

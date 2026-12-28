@@ -1,0 +1,16 @@
+.ex-graffiti { --bg: #1b6f7a; --word: #0e4650; --fg: #eefcfb; height: 200vh; }
+
+.ex-fold { --bg: #eefcfb; --word: #cdebea; --fg: #14555f; height: 420vh; }
+
+/* on top of the sticker station; everything in here is placed by src/gl/graffiti.js */
+.stk { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.is-ready .stk { opacity: 1; }
+.stk-undo, .stk-knob { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+.stk-undo.on, .stk-knob.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.stk-undo { color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.3; }
+.stk-undo span { border-bottom: 2px solid; }
+.stk-undo::before, .stk-knob::before { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100% + 20px, 44px); height: 44px; transform: translate(-50%, -50%); }
+.stk-knob { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #fff; color: var(--ink); box-shadow: 0 1px 5px rgb(0 20 25 / .45); cursor: grab; touch-action: none; }
+.stk-knob:active { cursor: grabbing; }
+.stk-knob svg { position: absolute; inset: 4px; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 760px), (max-height: 480px) { .stk-undo { font-size: 13px; } }

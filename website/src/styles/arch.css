@@ -1,0 +1,81 @@
+/* The architecture part of the home page: index, sandbox, sheets. */
+/* ---------- index wall ---------- */
+.wall { background: #fff; color: var(--ink); min-height: 100vh; min-height: 100svh; padding: clamp(62px, 8.7vh, 78px) var(--gut) clamp(16px, 2.9vh, 26px); position: relative; overflow: hidden; overflow: clip; }
+.wall-head { font-size: var(--head); font-weight: 900; line-height: 1.2; letter-spacing: -.01em; }
+.wall-head sup { font-size: .5em; font-weight: 700; vertical-align: .7em; }
+.wall-list { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: clamp(8px, 1.5vh, 16px); margin-top: clamp(8px, 1.55vh, 14px); }
+.wall-list a { display: block; position: relative; }
+.guide { position: absolute; left: 0; top: 0; width: 331px; height: 305px; overflow: visible; transform-origin: 0 0; pointer-events: none; } /* the robot, arch/guide.js */
+.wall-list .fit { pointer-events: none; } /* the boxes of the letters reach into the line above; the line itself is exact */
+.wall-list .one .fit { padding-bottom: .2em; margin-bottom: -.2em; }
+.is-open .fit { position: relative; }
+.is-open .fit::after { content: ''; position: absolute; inset: 0 var(--right) .214em var(--left); background: var(--c) var(--pic, none) var(--slit) / cover; } /* the building between two words, arch/wall.js */
+@media (hover: hover) {
+  .wall-list .has-pic.is-up .fit { color: transparent; background: linear-gradient(rgb(18 8 6 / .3) 0 0), var(--pic) var(--at) / cover; background-clip: text; -webkit-background-clip: text; }
+  .is-open.has-pic.is-up .fit::after { inset: 0; clip-path: inset(0 var(--right) .214em var(--left)); background: linear-gradient(rgb(18 8 6 / .3) 0 0), var(--pic) var(--at) / cover; } /* one picture for the letters and the gap */
+}
+
+/* ---------- the sandbox, number 0 ---------- */
+.ex-sandbox { --draw: 0; --bg: color-mix(in srgb, #ffffff calc(var(--draw) * 100%), #dcd6c8); --word: color-mix(in srgb, #120806 calc(100% - var(--draw) * 100%), transparent); --fg: #120806; height: 400vh; }
+.plan-key { position: absolute; right: calc(var(--gut) + 1.7em); top: 84px; display: grid; gap: 14px; justify-items: end; opacity: clamp(0, (var(--draw) - .8) * 5, 1); font-size: 13px; pointer-events: none; }
+.plan-key svg { width: 38px; margin-right: -1.7em; fill: none; stroke: currentColor; stroke-width: 2; }
+.plan-key p { width: var(--m100, 120px); display: flex; justify-content: space-between; flex-wrap: wrap; line-height: 1.6; }
+.plan-key i { flex: 0 0 100%; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px; background: linear-gradient(90deg, transparent calc(50% - .75px), currentColor 0 calc(50% + .75px), transparent 0); }
+.plan-key span:last-child { margin-right: -1.6em; }
+
+/* ---------- the deck of sheets: one below the other, and stacked on one pinned screen once arch/deck.js is there ---------- */
+.sheet { position: relative; height: 100vh; height: 100svh; display: grid; grid-template: minmax(0, 1fr) auto / 44% minmax(0, 1fr); background: var(--c); color: var(--i); }
+.sh-draw, .sh-view { position: relative; overflow: hidden; }
+.sh-board { position: absolute; inset: 0; background: var(--c); overflow: hidden; }
+.sh-board > img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; }
+.sh-draw .sh-board:not(.is-bleed) > img { inset: 78px 6% 4%; width: 88%; height: calc(100% - 78px - 4%); object-fit: contain; }
+.sh-view .sh-board > img { inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); } /* some of the renderings have a stray row of pixels along the edge */
+.is-blend img { mix-blend-mode: multiply; }
+.is-invert img { filter: invert(1); }
+
+.sp { position: relative; grid-column: 1 / -1; background: var(--c); padding: 14px var(--gut) 0; }
+.sp-meta { display: flex; gap: 0 1.7em; height: 27px; line-height: 27px; white-space: nowrap; }
+.sp-title { position: relative; margin: 13px 0 24px; }
+.sp-title a { display: block; }
+.sp-title a::after { content: ''; position: absolute; inset: auto calc(-1 * var(--gut)) -24px; height: 100vh; height: 100svh; } /* the whole sheet leads to its drawings */
+.more { margin-left: auto; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .28em; }
+
+.is-stacked { position: relative; z-index: 1; }
+.is-stacked .deck { position: relative; z-index: 1; pointer-events: none; }
+.is-stacked .deck-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; overflow: clip; } /* clip: the focus must not scroll it sideways to a sheet that waits outside */
+.is-stacked .sheet { position: absolute; inset: 0; height: auto; display: block; background: none; visibility: hidden; }
+.is-stacked :is(.sh-draw, .sh-view) { position: absolute; inset: 0 auto 0 0; width: var(--split); z-index: 1; }
+.is-stacked .sh-view { left: var(--split); right: 0; width: auto; }
+.is-stacked .sh-board { inset: 0 0 auto; height: calc(var(--h) + 1px); pointer-events: auto; will-change: transform; } /* one pixel under the band, so that no line shows between the two */
+.is-stacked .sp { position: absolute; inset: auto 0 0; z-index: 2; pointer-events: auto; will-change: transform; }
+.is-stacked .sp-title { position: absolute; left: var(--gut); right: var(--gut); bottom: 24px; margin: 0; }
+.is-stacked .sp-title .fit { transform-origin: 0 0; }
+
+/* the picture after the last sheet, seen through the same three windows */
+.is-cover .ab-photo { position: absolute; left: 0; top: 0; width: var(--w); height: 100vh; height: 100svh; }
+.is-cover .sh-view .ab-photo { left: calc(-1 * var(--split)); }
+.is-cover .sp { overflow: hidden; }
+.is-cover .sp .ab-photo { top: auto; bottom: 0; }
+.has-cover + .about { position: relative; z-index: 0; margin-top: -100vh; margin-top: -100svh; }
+
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
+  .wall { padding-top: 66px; }
+  .wall-list { row-gap: clamp(9px, 1.7vh, 18px); }
+
+  .sheet { grid-template: 36% minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .sh-draw .sh-board:not(.is-bleed) > img { inset: 58px 6% 14px; height: calc(100% - 72px); }
+  .sh-draw .is-stand > img { inset: 46px 0 0; height: calc(100% - 46px); object-fit: contain; object-position: 50% 100%; clip-path: inset(0 2px); }
+  .sp { padding-top: 12px; }
+  .sp-meta { position: relative; flex-wrap: wrap; gap: 0 1.1em; height: 44px; line-height: 22px; padding-right: 6.5em; }
+  .more { position: absolute; right: 0; top: 0; }
+  .is-stacked :is(.sh-draw, .sh-view) { inset: 0 0 auto; width: auto; height: var(--head); }
+  .is-stacked .sh-view { top: var(--head); bottom: 0; height: auto; }
+  .is-stacked .sh-draw .sh-board { height: 100%; }
+  .is-stacked .sh-view .sh-board { height: calc(var(--h) - var(--head) + 1px); }
+  .is-cover .sh-view .ab-photo { left: 0; top: calc(-1 * var(--head)); }
+}
+@media (max-width: 480px) and (max-height: 740px), (max-width: 760px) and (min-height: 481px) and (max-height: 740px) { .plan-key p { display: none; } }
+@media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways */
+  .ex-sandbox .cap { grid-template-columns: 1fr 44%; }
+  .plan-key { top: 64px; }
+}

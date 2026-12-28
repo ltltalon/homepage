@@ -1,0 +1,5 @@
+/* ---------- the place kept for the sandbox ---------- */
+.soon { overflow: hidden; overflow: clip; }
+.soon-line { position: relative; }
+.soon-line .guide { pointer-events: auto; cursor: grab; touch-action: pan-y; }
+.soon-line .guide:active { cursor: grabbing; }

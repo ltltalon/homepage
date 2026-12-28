@@ -1,0 +1,16 @@
+/* A project page, on top of the home page. `--bg`, `--fg`: the project's two colours. */
+.sub { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: var(--bg); color: var(--fg); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-top: 62px; }
+.sub::backdrop { background: none; }
+.sub-in { transition: opacity .4s; }
+.is-growing .sub-in { opacity: 0; transition-duration: .18s; }
+
+.sub-bar { position: sticky; top: 0; z-index: 5; height: 54px; margin-bottom: -54px; display: flex; justify-content: space-between; align-items: center; padding: 0 var(--gut); font-size: 15px; pointer-events: none; }
+.sub-bar > * { pointer-events: auto; transition: color .25s; color: var(--ink); }
+.sub-bar[data-mark=light] > :first-child, .sub-bar[data-menu=light] > :last-child { color: #fff6ec; }
+.sub-close { border-bottom: 2px solid; font-weight: 700; }
+
+.sub-next { display: grid; gap: 18px; background: var(--bg); color: var(--fg); padding: 24px var(--gut) 36px; font-weight: 700; overflow: clip; } /* the line box of the giant word is taller than its letters */
+
+.soon { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: space-between; gap: 6vh; padding: 84px var(--gut) 26px; }
+.soon-copy { max-width: 32em; }
+.soon-copy h2 { font-size: var(--head); font-weight: 900; line-height: 1.2; margin-bottom: .3em; }

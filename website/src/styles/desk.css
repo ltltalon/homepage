@@ -1,0 +1,55 @@
+/* The room at the top of the page and at its end. `--long`: how many screens the camera travels, set by desk/index.js. */
+.desk { height: calc(100vh + var(--long, 9) * 100vh); height: calc(100svh + var(--long, 9) * 100svh); background: var(--page); color: var(--chalk); }
+.desk .gl { touch-action: none; }
+@media (prefers-reduced-motion: reduce) { .desk .gl { touch-action: pan-y pinch-zoom; } } /* here the browser scrolls, not scroll/steps.js */
+.desk.is-pointing .gl { cursor: pointer; }
+.desk-word { position: absolute; inset: 84px var(--gut) auto; }
+.desk-word:is(.is-gone, :not(.is-set)) { visibility: hidden; }
+
+.hero-copy { position: absolute; inset: auto var(--gut) 26px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; line-height: 1.45; }
+.hero-hi { font-size: var(--head); font-weight: 900; line-height: 1.15; letter-spacing: -.01em; margin-bottom: .35em; }
+.hero-hint { text-align: right; }
+.hero-copy, .desk-all { opacity: 0; transition: opacity .35s; }
+.hero-copy.on, .desk-all.on { opacity: 1; }
+/* written on the wall above the screen; the curtain begins at four fifths of the width */
+.desk-all { position: absolute; left: 35%; max-width: max(44%, 410px); top: 84px; color: var(--ink); line-height: 1.45; text-wrap: balance; pointer-events: none; }
+.desk-all.on-blue { left: var(--gut); max-width: none; } /* or, on a slim screen, on the page above the roof: desk/flight.js */
+.desk-all.on-blue, .no-gl .desk-all { color: var(--chalk); }
+
+.end { position: relative; height: 100vh; height: 100svh; background: var(--ink); color: var(--chalk); box-shadow: 0 -1px var(--ink); } /* the shadow hides the hairline a fractional page height leaves above it */
+.end-copy { position: absolute; left: var(--gut); bottom: 26px; }
+
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
+  .hero-copy { display: block; }
+  .hero-hint { text-align: left; margin-top: 1.4em; }
+  .hero-hint br { display: none; }
+  .desk-all { left: var(--gut); right: var(--gut); max-width: none; top: 72px; }
+  .desk-all .hero-hi { font-size: min(var(--head), 5.6vw); }
+}
+@media (max-width: 480px) and (max-height: 600px) {
+  .desk-word { top: 66px; }
+  .hero-copy { bottom: 18px; }
+  .hero-hint { margin-top: .6em; }
+}
+@media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways: no free wall for the words, so they get a card as well */
+  .desk-word { top: 58px; }
+  .hero-copy, .end-copy { bottom: 16px; }
+  .hero-hi { font-size: 22px; }
+  .desk-all { left: var(--gut); top: auto; bottom: 16px; width: 19em; max-width: none; padding: .95em 1.1em 1.05em; font-size: 14px; border-radius: 14px; background: var(--ink); color: var(--chalk); }
+}
+
+/* Without WebGL the desk is a printed page: the name, the introduction, and the cards. */
+.no-gl .desk { height: auto; }
+.no-gl :is(.desk, .end) :is(canvas, .hero-hint, .tag) { display: none; }
+.no-gl .desk .pin { position: relative; height: auto; padding: calc(84px + min(32vh, 29vw) + 40px) var(--gut) 60px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.no-gl :is(.hero-copy, .desk-all, .card) { position: relative; inset: auto; width: auto; opacity: 1; pointer-events: auto; translate: none; }
+.no-gl .desk-all { grid-column: 2 / -1; max-width: none; }
+.no-gl :is(.hero-copy, .desk-all) { align-items: start; margin-bottom: 40px; }
+.no-gl .end { height: auto; }
+.no-gl .end .pin { position: relative; height: auto; padding: 60px var(--gut) 26px; }
+.no-gl .end-copy { position: static; }
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
+  .no-gl .desk .pin { grid-template-columns: 1fr; }
+  .no-gl .desk-all { grid-column: auto; }
+  .no-gl .hero-copy { margin-bottom: 14px; }
+}

@@ -1,0 +1,90 @@
+.ex-viewer { --bg: #9fd0b4; --word: #f4fff4; --fg: #0f2a20; height: 240vh; }
+
+/* ---------- four problems, before and after: src/gl/screen/stage.js ---------- */
+.ba { --was: #17392c; --fg: #0f2a20; --foot: clamp(108px, 17.6vh, 190px); --wide: 1; height: 640vh; background: #9fd0b4; color: var(--fg); }
+.ba .pin > *, .ba-one > * { position: absolute; }
+.ba .pin > article { position: static; }
+.ba-was { inset: 0; background: var(--was); transform-origin: 0 0; transform: scaleX(0); }
+
+/* Text lies on both sides of the line at once: light on the old side, dark on the new one. --x is where the line cuts through it. */
+.duo, .ba-code i { --on-was: #e8f7ee; --on-now: var(--fg); color: transparent; background: linear-gradient(90deg, var(--on-was) var(--x, 0px), var(--on-now) 0); -webkit-background-clip: text; background-clip: text; }
+.ba-side { --on-was: #ff7a52; --on-now: transparent; left: var(--gut); top: 64px; font-size: var(--head); font-weight: 900; line-height: 1.2; letter-spacing: -.01em; pointer-events: none; }
+.ba-side.is-now { --on-was: transparent; --on-now: var(--fg); left: auto; right: var(--gut); }
+
+.ba-low, .ba-high { inset: 0; pointer-events: none; }
+.ba-low { z-index: 1; }
+.ba .gl { z-index: 2; cursor: ew-resize; }
+.ba .gl.is-held { cursor: ew-resize; }
+.ba-high { z-index: 3; }
+.ba-line, .ba-bow { left: 0; top: 0; width: 0; }
+.ba-line { z-index: 4; pointer-events: none; }
+.ba-rod, .ba-bow { position: absolute; left: -130px; width: 260px; overflow: visible; }
+.ba-bow { fill: var(--was); }
+.ba-rod { top: 0; fill: none; stroke: #fff; stroke-width: 3; }
+.ba-line input, .ba-grip { position: absolute; left: -30px; top: calc(var(--grip) - 30px); width: 60px; height: 60px; margin: 0; }
+.ba-line input { opacity: 0; pointer-events: none; }
+.ba-grip { pointer-events: auto; cursor: ew-resize; touch-action: pan-y; -webkit-user-select: none; user-select: none; overflow: visible; fill: #fff; stroke: var(--fg); stroke-width: 2.5; transition: transform .25s var(--out); }
+.ba-grip path { fill: none; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s var(--out); }
+.ba-line.is-held .ba-grip { transform: scale(1.14); }
+.ba-line :focus-visible + .ba-grip { outline: 4px solid #ff7a52; outline-offset: 0; border-radius: 50%; }
+.ba-trace { position: absolute; left: 0; top: 0; width: 100%; height: 100%; clip-path: inset(0 calc(100% - var(--x, 0px)) 0 0); }
+
+.ba-word { position: absolute; left: var(--gut); right: var(--gut); top: calc(84px + var(--head) * 1.2); text-align: right; font: 1000 100px/.711 var(--display); letter-spacing: .008em; white-space: nowrap; }
+.ba-word.is-two { display: grid; justify-items: end; gap: 14px; }
+.ba-word.is-apart { display: flex; justify-content: space-between; align-items: baseline; }
+.ba-word .duo { --on-was: #f4fff4; --on-now: #f4fff4; padding: .17em 0; }
+.ba-word.is-pair .duo { --on-was: #ff7a52; }
+.ba-word:is(.is-two, .is-apart) .duo { margin: -.17em 0; }
+html[lang^=zh] .ba-word:is(.is-two, .is-apart) .duo { margin: 0 0 -.11em; } /* Chinese letters are taller than capitals */
+html[lang^=zh] .ba-word:not(.is-two, .is-apart) { padding-top: .17em; }
+.ba-say { position: absolute; left: var(--gut); bottom: calc(var(--foot) + 26px); max-width: min(22em, var(--say, 22em)); text-wrap: pretty; }
+html[lang^=zh] .ba-say { max-width: min(19.4em, var(--say, 19.4em)); } /* every phrase fits a line of this length */
+.ba-code { position: absolute; right: var(--gut); bottom: calc(var(--foot) + 26px); margin: 0; font: 500 clamp(11px, min(.92vw, 1.46vh), 19px)/1.56 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; pointer-events: auto; }
+.ba-code figcaption { font-weight: 800; margin-bottom: .7em; }
+.ba-code pre, .ba-code code { font: inherit; }
+.ba-code i { font-style: normal; --on-was: #cdeadb; --on-now: #0f2a20; background-image: linear-gradient(90deg, var(--on-was) calc(var(--x, 0px) - var(--c) * 1ch), var(--on-now) 0); }
+.ba-code [data-k=note] { --on-was: #7fb199; --on-now: #2b5a44; }
+.ba-code [data-k=string] { --on-was: #f5c65a; --on-now: #6e4200; }
+.ba-code [data-k=word] { --on-was: #fff; --on-now: #0f2a20; font-weight: 700; }
+.ba-code [data-k=number] { --on-was: #ff9f7c; --on-now: #93290a; }
+.ba-code ::selection, .ba-code::selection { color: #0c2019; background: #f5c65a; }
+
+.ba-strip { z-index: 5; left: 0; bottom: 0; width: 100%; height: var(--foot); background: var(--fg); }
+
+/* narrow: one giant line above the robot, the sentence below it, and no program */
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px), (max-aspect-ratio: 1/1) {
+  .ba { --wide: 0; }
+  .ba-side { top: 62px; }
+  .ba-word { top: calc(80px + var(--head) * 1.2); }
+  .ba-say { right: var(--gut); max-width: 25em; bottom: calc(var(--foot) + 16px); text-wrap: balance; }
+  .ba-code { display: none; }
+}
+@media (max-height: 560px), (max-width: 860px) { .ba-code { display: none; } }
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) { .ba-top { z-index: 5; inset: 0 0 auto; height: 54px; background: var(--fg); } }
+@media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways: as on a computer, with less air */
+  .ba { --foot: 84px; }
+  .ba-side { top: 46px; font-size: 20px; }
+  .ba-word { top: 78px; }
+  .ba-say { bottom: calc(var(--foot) + 12px); font-size: 13px; line-height: 1.4; }
+}
+
+.ba-told { display: none; }
+.ba:not(.is-ready) :is(.ba-one, .ba-line, .ba-side) { visibility: hidden; } /* until the robot is there: only the ground. It has to keep its layout, stage.js measures it before that */
+
+/* no WebGL: a list, with everything on the old side's colour */
+:is(.no-gl .ba, .ba.is-failed) { --nav: light; --solid: 1; --x: 9999px; height: auto; background: var(--was); color: #e8f7ee; }
+:is(.no-gl .ba, .ba.is-failed) .pin { position: static; height: auto; padding: clamp(84px, 12vh, 120px) var(--gut); display: grid; gap: clamp(72px, 14vh, 150px); overflow: visible; }
+:is(.no-gl .ba, .ba.is-failed) :is(.ba-was, .ba-bow, .ba-side, .ba-line, .ba-top, .ba-strip, .ba-trace, .ba-say, .gl) { display: none; }
+:is(.no-gl .ba, .ba.is-failed) .pin > .ba-one { visibility: visible; display: grid; grid-template-columns: 1fr auto; gap: 34px var(--gut); }
+:is(.no-gl .ba, .ba.is-failed) :is(.ba-low, .ba-high) { display: contents; }
+:is(.no-gl .ba, .ba.is-failed) .ba-word { position: static; grid-column: 1 / -1; padding: 0; text-align: left; font-size: clamp(40px, 9.4vw, 220px); line-height: 1; }
+:is(.no-gl .ba, .ba.is-failed) .ba-word .duo:last-child { --x: 0px; }
+:is(.no-gl .ba, .ba.is-failed) .ba-told { display: block; max-width: 24em; font-size: 1.1em; text-wrap: pretty; }
+:is(.no-gl .ba, .ba.is-failed) .ba-code { position: static; }
+
+/* high contrast: the system's colours, but no plates behind the words, they would cover the labels above them */
+@media (forced-colors: active) {
+  .ba-bow { display: none; }
+  .ba-rod { stroke: CanvasText; }
+  .ba-word .duo { forced-color-adjust: none; color: CanvasText; background: none; }
+}

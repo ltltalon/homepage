@@ -1,0 +1,40 @@
+/* Who Talon is. */
+/* ---------- about ---------- */
+.ab-photo { --s: 0; position: relative; height: 100vh; height: 100svh; overflow: hidden; background: #2a3a78; }
+.ab-photo img { position: absolute; inset: -8% 0; width: 100%; height: 116%; object-fit: cover; object-position: 50% 78%; transform: translateY(calc(var(--s) * 6%)); }
+.ab-say { position: absolute; inset: 84px var(--gut) auto; font: 900 40px/1 var(--display); } /* in ink: the sky in the picture is too light for chalk */
+.ab-say span span { display: block; white-space: nowrap; }
+.ab-say span:empty { display: none; }
+html[lang^=zh] .ab-say .one > span { font-size: calc((100vw - 2 * var(--gut)) / 7); }
+html[lang=en] .ab-say { font-weight: 1000; line-height: .711; letter-spacing: .008em; }
+.ab-body { background: var(--page); color: var(--chalk); padding: 60px var(--gut) 0; }
+.ab-lead { font-size: clamp(22px, 2.7vw, 48px); font-weight: 800; line-height: 1.4; letter-spacing: -.01em; max-width: 26em; margin-bottom: 9vh; text-wrap: pretty; }
+.ab-row { display: grid; grid-template-columns: 1fr 2fr; border-top: 2px solid; padding: 14px 0 44px; }
+.ab-row h3 { font-weight: 800; }
+.ab-row ul { display: grid; gap: 1.2em; }
+.is-prize ul { gap: .6em; }
+.ab-row li { display: grid; grid-template-columns: 10.8em minmax(0, 1fr); align-items: baseline; max-width: 52em; }
+.ab-what { font-size: clamp(18px, 1.55vw, 27px); font-weight: 800; line-height: 1.35; letter-spacing: -.005em; text-wrap: balance; }
+.ab-what + p { margin-top: .3em; text-wrap: pretty; }
+.is-prize .ab-what { font: inherit; letter-spacing: 0; }
+.ab-row time { font-variant-numeric: tabular-nums; }
+.ab-row li a:not(.go) { white-space: nowrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.ab-row .ab-links { display: flex; gap: 1.6em; }
+.ab-row .ab-links li { display: block; }
+.ab-mail { display: block; padding: 8px 0 60px; }
+
+@media (min-aspect-ratio: 19/10) { .ab-photo img { object-position: 50% 64%; } } /* in a low window the words would reach down to his head */
+@media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways */
+  .ab-photo img { object-position: 50% 30%; }
+  .ab-say { top: 54px; }
+  html[lang^=zh] .ab-say .one > span { font-size: min((100vw - 2 * var(--gut)) / 7, 25vh); }
+}
+@media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
+  .ab-row { grid-template-columns: 1fr; gap: 1em; }
+  .ab-photo img { object-position: 44% 80%; }
+  html[lang^=zh] .ab-say .many { gap: 0; }
+  html[lang^=zh] .ab-say .many > span { font-size: calc((100vw - 2 * var(--gut)) / 4.02); line-height: 1.04; }
+  .ab-say { top: 66px; }
+  .ab-row li { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .ab-photo img { transform: none; } }
