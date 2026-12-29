@@ -10,8 +10,8 @@ export const WORKS = [
     c: '#e99cab', i: '#160a0d', draw: 'symbol', fill: '50% 45%', view: 'aerial', focus: '50% 45%', slit: '50% 34%',
     type: ['城市更新', 'Urban renewal'], term: ['2025 春', 'Spring 2025'], teacher: ['单军', 'Shan Jun'], partner: ['施艺融', 'Shi Yirong'], show: '2025',
     text: [
-      '路，是城市的血脉，串联起生活的轨迹与情感的纽带。在北京四惠站改造设计中，我们以“路”为核心理念，构建层次丰富、功能复合的立体路径网络，重塑这片交通枢纽的活力。',
-      'Roads are a city’s bloodstream. They string together the paths of daily life and the ties between people. For the redesign of Sihui station in Beijing we took the road as the starting point and built a layered network of routes to bring the interchange back to life.',
+      '去车站跑个步怎么样？<br>四惠站里人人都在赶路。我们让一条跑道穿过大厅、绕过下沉庭院，又在站里放了一条街。',
+      'Fancy a run at the station?<br>Everyone at Sihui is on the way to somewhere else. We sent a running track through the hall and past a sunken court, and put a street inside.',
     ],
     rows: [['roof:12'], ['before-after:5', 'plan3:6:7'], ['rails:6', 'inside:6'], ['city:12'], ['train:7', 'market:5'], ['plan1:8:3']],
     cap: {
@@ -52,8 +52,8 @@ export const WORKS = [
     c: '#231f20', i: '#f1f1ef', draw: 'symbol', invert: true, fill: '50% 82%', view: 'front', focus: '62% 60%', slit: '50% 64%',
     type: ['城市综合体', 'Mixed-use complex'], term: ['2024 秋', 'Autumn 2024'], teacher: ['宋晔皓', 'Song Yehao'], show: '2025',
     text: [
-      '基地在海南澄迈市郊，东侧是科技园区，包含大型健身中心、展览馆和购物中心。海南高温、潮湿、日照强，方案以遮阳和通风为主要手段，减少全年的空调使用时间。<br>通过海浪形的屋顶，透过遮阳顶后的阳光漫射到氤氲的空气中，嗅着带着咸味的微风，听到广场水池的流动，人们走向海洋，在水中。',
-      'The site is on the edge of Chengmai, Hainan, beside a technology park, with a large fitness centre, an exhibition hall and a shopping centre. Hainan is hot, humid and very sunny, so shade and ventilation do most of the work and cut the months of air conditioning.<br>Under a roof shaped like waves, sunlight filters through the shades into hazy air. With salt on the breeze and water moving in the square, people walk toward the sea, in water.',
+      '海南澄迈，又热又潮又晒。这里有健身中心、展览馆和商场，屋顶做成海浪的形状，靠遮阳和通风，让空调少开一会儿。<br>走到广场，光已经柔了，风里有点咸，水在流，人往海边走。',
+      'Chengmai, Hainan: hot, humid, very bright. A gym, an exhibition hall and a shopping centre, with a roof shaped like waves. Shade and moving air let the air conditioning run less.<br>By the square the light has softened. There’s salt on the breeze, water moving, and people walking toward the sea.',
     ],
     rows: [['atrium:5', 'plan1:6:7'], ['section:12'], ['gate:5:2', 'hall:5:7'], ['plan2:6', 'elevation:6']],
     cap: {
@@ -65,7 +65,7 @@ export const WORKS = [
     id: 'academy-of-arts-and-design', nav: 'dark dark', dir: 'academy', title: 'ACADEMY OF ARTS & DESIGN', lines: ['ACADEMY OF', 'ARTS & DESIGN'],
     c: '#b9b8a1', i: '#14140f', draw: 'axon', blend: true, fill: '50% 60%', view: 'both', focus: '30% 60%',
     type: ['系馆', 'Faculty building'], term: ['2024 春', 'Spring 2024'], teacher: ['邹欢', 'Zou Huan'], partner: ['王泽圳', 'Wang Zezhen'], show: '2024',
-    text: ['用现代化语言探讨清华大学东区轴线和校园环境营造的可能性。', 'A modern take on the axis of Tsinghua’s east campus, and what the grounds around it could become.'],
+    text: ['清华东区有一条轴线。这座系馆想试试，轴线边上的校园还能长成什么样。', 'Tsinghua’s east campus runs along an axis. This building asks what else could grow beside it.'],
     rows: [['both:12'], ['hall:7', 'water:5'], ['moves:12'], ['corridor:7:6'], ['aerial:12']],
     cap: {
       both: ['左边是美术系馆，右边是王泽圳设计的建筑系馆', 'Left: the arts academy. Right: the architecture school, by Wang Zezhen'], hall: ['雕塑厅和坡道', 'Sculpture hall and ramps'],

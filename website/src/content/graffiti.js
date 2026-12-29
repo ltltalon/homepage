@@ -2,8 +2,8 @@ export default {
   name: ['Mesh Graffiti', 'Mesh Graffiti'],
   lead: ['挑一张贴纸，<br>贴到箱子上。', 'Pick a sticker,<br>put it on the suitcase.'],
   a: [
-    '把图片贴到三维模型表面的小工具。这里的贴纸是我画的建筑图解。',
-    'A small tool for putting pictures on 3D models. The stickers here are diagrams I drew for my own buildings.',
+    '我自己设计、自己写的小工具，专门往 3D 模型上贴贴纸。这里不少贴纸，原本是我做设计时的图解。',
+    'A small tool I designed and wrote for putting stickers on 3D models. Many of these began as diagrams for my design projects.',
   ],
   demo: ['打开 Demo', 'Open the demo'],
   undo: ['撤销', 'Undo'],

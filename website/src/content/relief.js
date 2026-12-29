@@ -2,8 +2,8 @@ export default {
   name: ['浮雕', 'Relief'],
   lead: ['上传一张图，<br>得到一块能打印的浮雕。', 'Upload a picture,<br>get a relief you can print.'],
   a: [
-    '参数一改，浮雕在浏览器里一两秒重建，原图的颜色贴回凹凸的表面。',
-    'Change a setting and the relief rebuilds in the browser in a second or two, with the picture’s own colours laid back over the surface.',
+    '拖动滑杆，浮雕先给你一个大概；松手，细节再补上。原图的颜色会贴回凹凸的表面。',
+    'Drag a slider and you get a rough relief straight away. Let go, and the browser fills in the detail, with the picture’s own colours laid back over the surface.',
   ],
   b: [
     '浏览器和服务器各算一遍几何，结果对不上。合成一份以后，两边逐位相同。',

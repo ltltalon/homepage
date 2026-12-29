@@ -1,10 +1,10 @@
 // Shared strings: page title, top bar, links that appear on more than one page, headings of the technical part.
 export default {
   meta: {
-    title: ['泰隆 Talon，3D 产品研发工程师', 'Talon, 3D Product Engineer'],
+    title: ['泰隆 Talon｜设计师，全栈工程师', 'Talon · Designer & Full-Stack Engineer'],
     about: [
-      '泰隆（Talon），3D 产品研发工程师：全栈，侧重图形前端，用 React Three Fiber、three.js 和 WebGL。清华大学建筑学，在 Meshy 做 AI 生成 3D 的产品。',
-      'Talon (泰隆) is a 3D product engineer: full-stack, front-end first, with React Three Fiber, three.js and WebGL. Architecture at Tsinghua University, AI-to-3D products at Meshy.',
+      '泰隆（Talon），设计师，也是全栈工程师，清华大学本硕。关注 3D 生成、图形学和最前沿的 AI 技术。常用 React Three Fiber、three.js、WebGL。',
+      'Talon (泰隆) is a designer and full-stack engineer from Tsinghua University, into 3D generation, computer graphics and the frontier of AI. React Three Fiber, three.js, WebGL.',
     ],
     skip: ['跳到正文', 'Skip to content'],
   },
@@ -15,14 +15,14 @@ export default {
     about: ['关于', 'About'],
     lang: ['切换到英文', 'Switch to Chinese'],
   },
-  open: ['在 Meshy 打开', 'Open on Meshy'],
+  open: ['去试试', 'Try it'],
   see: ['看它怎么做出来的', 'See how it was made'],
   close: ['关闭', 'Close'],
   next: ['下一个', 'Next'],
   model: ['3D 模型，可以拖动旋转', '3D model, drag to turn it'],
-  failed: ['模型没有加载出来，刷新页面再试一次。', 'The model did not load. Reload the page to try again.'],
+  failed: ['模型走丢了，刷新一下把它叫回来。', 'The model got lost on the way. Reload and it should turn up.'],
   lost: ['这一页没有加载出来，刷新页面再试一次。', 'This page did not load. Reload to try again.'],
-  flat: ['这里的 3D 模型需要 WebGL，这个浏览器没有开启它。', 'The 3D model here needs WebGL, which this browser does not have switched on.'],
+  flat: ['这里的 3D 模型需要 WebGL，这个浏览器没有开启它。', 'The 3D model here needs WebGL, which isn’t available in this browser.'],
   tech: {
     stack: ['技术栈', 'Stack'],
     map: ['架构', 'Architecture'],

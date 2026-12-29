@@ -1,17 +1,17 @@
 export default {
-  say: ['画图纸，写代码', 'Draws plans, writes code'],
+  say: ['做设计，写代码', 'Designs things, writes code'],
   a: [
-    '清华大学本硕。做 AI 生成 3D 的产品研发，从生成、几何处理到网页里的交互，让一张图片变成能拿在手里的东西。',
-    'Bachelor’s and now master’s at Tsinghua University. I build AI-to-3D products, from generation and geometry to the interface in the browser, so that a picture becomes something you can hold.',
+    '清华本硕。关注 3D 生成、图形学和最前沿的 AI 技术。爱好设计和 3D 打印，喜欢动手把天马行空的想法落地。想聊聊，或者有想一起做的东西，写信给我。',
+    'Bachelor’s and now master’s at Tsinghua. I keep a close eye on 3D generation, computer graphics and the newest AI. I love design, 3D printing, and turning wild ideas into real things. Want to talk, or make something together? Write to me.',
   ],
-  work: ['工作', 'Work'],
+  work: ['经历', 'Experience'],
   edu: ['教育', 'Education'],
   prize: ['奖学金', 'Scholarships'],
   contact: ['联系', 'Contact'],
 }
 
 /** The big line again, for phones: a word to a line, and no comma, which would hang into the line below. In Chinese it takes two lines. */
-export const SAY = [['画图纸，', 'Draws'], ['写代码', 'plans'], ['', 'writes'], ['', 'code']]
+export const SAY = [['做设计，', 'Designs'], ['写代码', 'things'], ['', 'writes'], ['', 'code']]
 
 /** Work, education, scholarships: `when`, `what`, and `more` about it. Always [中文, English]. */
 export const CV = {
@@ -28,7 +28,7 @@ export const CV = {
   edu: [
     {
       when: ['2026.09 – 至今', '2026.09 – present'],
-      what: ['清华大学建筑学院，硕士', 'Master’s, School of Architecture, Tsinghua University'],
+      what: ['清华大学建筑学院，硕士在读', 'Master’s student, School of Architecture, Tsinghua University'],
       more: [
         '导师<a>张烨</a>。研究城市空间形态与可持续城市设计，重点是人工智能和人因工程在城市更新中的应用。',
         'Supervised by <a>Zhang Ye</a>. Urban form and sustainable urban design, with a focus on AI and human factors in urban renewal.',

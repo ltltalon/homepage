@@ -1,9 +1,9 @@
 export default {
-  name: ['会动的总统山', 'Moving Mount Rushmore'],
-  lead: ['上传四张人像，<br>得到一台摇得动的玩具。', 'Upload four portraits,<br>get a toy you can crank.'],
+  name: ['会动的总统山', 'Hand-cranked Rushmore'],
+  lead: ['挑四张脸，<br>装成一台摇得动的玩具。', 'Pick four faces,<br>get a toy you can crank.'],
   a: [
-    '网页、后端、拼装服务和 Agent 流程，一个人打通。往下滚，看它自己装起来。',
-    'Web page, backend, assembly service and agent flow, connected end to end by one person. Keep scrolling and it puts itself together.',
+    '94 个零件，四个头，一根曲柄。<br>往下滚，看它自己装起来。',
+    '94 parts, four heads, one crank. Keep scrolling and it puts itself together.',
   ],
   b: [
     '四个头生成出来大小不一，最大的是最小的 1.49 倍。加一步校准，压到 1.05 倍。',
@@ -12,7 +12,7 @@ export default {
   tech: {
     mine: [
       '一个功能，跨六个代码库，一个人打通：网页、后端、拼装服务、几何库、Agent 工具和开发环境。第一个 demo 用了两天半。',
-      'One feature across six codebases, connected by one person: web app, backend, assembly service, geometry library, agent tools and the dev environment. The first demo took two and a half days.',
+      'One feature across six codebases, and I connected all of it: web app, backend, assembly service, geometry library, agent tools and the dev environment. The first demo took two and a half days.',
     ],
     stack: [
       [['网页', 'Web app'], 'TypeScript, React, Next.js, React Three Fiber, three.js'],

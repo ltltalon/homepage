@@ -1,7 +1,7 @@
 export default {
   name: ['网页 3D 查看器', '3D viewer'],
-  lead: ['第一个任务：<br>给查看器加一根视场角滑杆。', 'My first task:<br>a field-of-view slider.'],
-  a: ['从 20° 到 70°，主体大小不变，透视一路变强。', 'From 20° to 70° the subject keeps its size while the perspective gets stronger.'],
+  lead: ['一切从一根<br>视场角滑杆开始。', 'It started with<br>a field-of-view slider.'],
+  a: ['从 20° 拉到 70°，模型还是那么大，<br>透视越来越夸张。', 'From 20° to 70° the model keeps its size while the perspective gets more and more dramatic.'],
   // on the monitor at the desk, and the big lines on the project page as well; a big line may break at the stroke
   screen: {
     before: ['之前', 'Before'],

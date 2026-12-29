@@ -10,7 +10,7 @@
 .desk-word:is(.is-gone, :not(.is-set)) { visibility: hidden; }
 
 .hero-copy { position: absolute; inset: auto var(--gut) 26px; display: flex; justify-content: space-between; align-items: end; pointer-events: none; line-height: 1.45; }
-.hero-hi { font-size: var(--head); font-weight: 900; line-height: 1.15; letter-spacing: -.01em; margin-bottom: .35em; }
+.hero-hi { font-size: var(--head); font-weight: 900; line-height: 1.15; letter-spacing: -.01em; margin-bottom: .35em; word-break: keep-all; } /* Chinese only breaks after a comma */
 .hero-hint { text-align: right; }
 .hero-copy, .desk-all { opacity: 0; transition: opacity .35s; }
 .hero-copy.on, .desk-all.on { opacity: 1; }
@@ -32,6 +32,18 @@
 .end { position: relative; height: 100vh; height: 100svh; background: var(--ink); color: var(--chalk); box-shadow: 0 -1px var(--ink); } /* the shadow hides the hairline a fractional page height leaves above it */
 .end-copy { position: absolute; left: var(--gut); bottom: 26px; }
 
+/* The names of the tools, behind the room: desk/stack.js. `--n`: how many projects use those of a row, `--u`: how high the letters are for each of them, and how far the rows are apart. */
+.stack { --u: calc((100svh - 156px) / var(--all)); --pace: 1.8s; position: absolute; inset: 84px 0 auto; display: grid; gap: var(--u); color: var(--page); font: 1000 40px/.711 var(--display); letter-spacing: .008em; text-transform: uppercase; white-space: nowrap; -webkit-user-select: none; user-select: none; pointer-events: none; }
+.is-live .end:not(.on) .stack { display: none; }
+.pair { display: contents; }
+.run { display: flex; width: max-content; }
+.run, .pair { animation: run calc(var(--long) * var(--pace)) calc(var(--long) * var(--n, 1) * -.3s) linear infinite; }
+.run + .run { animation-direction: reverse; }
+@keyframes run { to { transform: translateX(var(--one, -25%)); } } /* as far as one of the four copies is long */
+.lot { display: flex; font-size: max(var(--n) * var(--u) / .711, 14px); font-variation-settings: 'wdth' var(--wide); }
+.lot span { position: relative; top: .014em; margin-right: max(.4em, 14px); }
+@media (prefers-reduced-motion: reduce) { .run, .pair { animation: none; } }
+
 @media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
   .hero-copy { display: block; }
   .hour { top: calc(var(--hero) + .2em); } /* within reach of a thumb, in line with the first words */
@@ -39,6 +51,17 @@
   .hero-hint br { display: none; }
   .desk-all { left: var(--gut); right: var(--gut); max-width: none; top: 72px; }
   .desk-all .hero-hi { font-size: min(var(--head), 5.6vw); }
+}
+@media (max-width: 480px) { /* a phone held upright: the room fills the screen, and the names go below it, two rows in one line. For that the last picture is as tall as on a long phone, however much of the screen the browser takes */
+  .end { height: max(100svh, 216vw); }
+  .end .pin { height: 100%; }
+  .end::before { content: ''; position: sticky; z-index: 1; top: 0; display: block; height: 84px; margin-bottom: -84px; background: linear-gradient(var(--ink) 30%, transparent); pointer-events: none; } /* further down the room is behind the bar */
+  .stack { --u: 1.64vw; --pace: .64s; --one: -50%; inset: auto 0 68px; gap: 11px; }
+  .pair { display: flex; align-items: end; width: max-content; }
+  .pair:nth-child(even) { animation-direction: reverse; }
+  .run { display: contents; }
+  .lot { order: var(--i); } /* a copy of the one, a copy of the other, and again: here two of each are enough */
+  .lot:nth-child(n + 3) { display: none; }
 }
 @media (max-width: 480px) and (max-height: 600px) {
   .desk-word { top: 66px; }
@@ -48,6 +71,7 @@
 @media (min-width: 481px) and (max-height: 480px) { /* a phone held sideways: no free wall for the words, so they get a card as well */
   .desk-word { top: 58px; }
   .hero-copy, .end-copy { bottom: 16px; }
+  .stack { --u: calc((100svh - 108px) / var(--all)); top: 58px; }
   .hero-hi { font-size: 22px; }
   .desk-all { left: var(--gut); top: auto; bottom: 16px; width: 19em; max-width: none; padding: .95em 1.1em 1.05em; font-size: 14px; border-radius: 14px; background: var(--ink); color: var(--chalk); }
 }
@@ -62,6 +86,7 @@
 .no-gl .end { height: auto; }
 .no-gl .end .pin { position: relative; height: auto; padding: 60px var(--gut) 26px; }
 .no-gl .end-copy { position: static; }
+.no-gl .stack { position: static; margin: 0 calc(-1 * var(--gut)) 40px; }
 @media (max-width: 480px), (max-width: 760px) and (min-height: 481px) {
   .no-gl .desk .pin { grid-template-columns: 1fr; }
   .no-gl .desk-all { grid-column: auto; }

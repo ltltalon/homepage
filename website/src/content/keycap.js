@@ -2,8 +2,8 @@ export default {
   name: ['键帽', 'Keycap'],
   lead: ['把喜欢的形象，<br>做成一颗能按的键帽。', 'Turn any character<br>into a keycap you can press.'],
   a: [
-    '整颗一起生成，插不上键盘。改成只生成头，底座用标准键帽，贴合率从 16% 到 99.9%。',
-    'Generated in one piece, it would not fit a keyboard. Now only the head is generated and the base is a standard keycap. Fit went from 16% to 99.9%.',
+    '让 AI 整颗生成，常常长出两层底座，插不上键盘。后来只让它生成头，底座换成标准键帽，就好了。',
+    'When AI made the whole keycap, it often came out with two bases and wouldn’t fit a keyboard. Now AI makes only the head, and the base is a standard keycap.',
   ],
   b: [
     '<span class="if-keys">在你的键盘上随便敲几下。</span><span class="if-touch">点几下键帽试试。</span>',

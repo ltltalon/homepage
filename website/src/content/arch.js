@@ -1,8 +1,8 @@
 import { WORKS, nameOf } from './works.js'
 
 export default {
-  head: ['图纸', 'Drawings'],
-  more: ['看图纸', 'See drawings'],
+  head: ['设计', 'Designs'],
+  more: ['看设计', 'See the design'],
   show: ['学院优秀作品线上展', 'School online exhibition'],
   teacher: ['指导', 'Tutor'],
   partner: ['合作', 'With'],

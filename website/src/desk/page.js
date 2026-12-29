@@ -1,6 +1,7 @@
 // The desk's part of the home page, as HTML: the opening words, and a card for every stop.
 import { PROJECTS } from '../projects.js'
 import { aria, fit, go, t } from '../lib/html.js'
+import { TOOLS, stack } from './stack.js'
 
 export const deskPage = () => `
 <section class="stage desk" id="top" data-stage="desk" data-nav="light">
@@ -32,5 +33,10 @@ export const deskPage = () => `
 
 export const endPage = () => `
 <footer class="stage end" id="end" data-stage="end" data-nav="light">
-  <div class="pin"><canvas class="gl" aria-hidden="true"></canvas><p class="end-copy">© 2026 Talon</p></div>
+  <div class="pin">
+    ${stack()}
+    <canvas class="gl" aria-hidden="true"></canvas>
+    <p class="sr">${t('desk.stack')} ${TOOLS.join(', ')}</p>
+    <p class="end-copy">© 2026 Talon</p>
+  </div>
 </footer>`

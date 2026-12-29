@@ -41,7 +41,10 @@ export function createDesk(site) {
   const stage = engine?.add({ section, canvas: section.querySelector('.gl'), build: room.top, lit: true })
   const opening = page.opening = createOpening(stage)
   if (!engine) section.dataset.solid = '' // a page of text passes under the bar, not through it
-  if (end) engine?.add({ section: end, canvas: end.querySelector('.gl'), build: room.end, lit: true })
+  if (end) {
+    engine?.add({ section: end, canvas: end.querySelector('.gl'), build: room.end, lit: true })
+    new IntersectionObserver(seen => end.classList.toggle('on', seen.at(-1).isIntersecting)).observe(end) // the names behind the room only run while somebody can see them
+  }
 
   let top = 0, foot = 0, vh = 1, u = -1, fast = false, gone = false, late = false, dim = false
   button.addEventListener('click', e => { hours.press(); if (e.detail) button.blur() }) // the mouse gives the keys back to the page
