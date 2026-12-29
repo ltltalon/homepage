@@ -38,6 +38,8 @@ export async function later(make, rounds = 5) {
 const store = self.opening?.files ?? {}
 /** Has a file fetched, so that whoever asks for it later has it at once. That costs the page nothing but the line. */
 export const ahead = path => insist(() => { const f = store[path] = fetched(import.meta.env.BASE_URL + path); return f.blob }).catch(() => { store[path] = null })
+/** Whether somebody has had a file fetched ahead, or has loaded it, already. */
+export const asked = path => path in store
 /** Loads a file, a path in public/, with `load(address)`: from what has been fetched ahead, or from the server. `came`: hears how much of it is here, 0–1. */
 export async function take(path, load, came) {
   const f = store[path]; store[path] = null

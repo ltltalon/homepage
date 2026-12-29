@@ -12,6 +12,7 @@ import './styles/sub.css'
 import './styles/tech.css'
 import Lenis from 'lenis'
 import { calm, createEngine } from './gl/engine.js'
+import { onward } from './lib/onward.js'
 import { LOW, PHONE, is } from './lib/screen.js'
 import { blocks } from './scroll/anchor.js'
 import { createSteps } from './scroll/steps.js'
@@ -45,7 +46,7 @@ export function start({ desk, hall, arch, about }, { only } = {}) {
   table = desk?.createDesk(site) ?? null; shows = createWork(site); rooms = hall?.createHall(site) ?? null
   const parts = [table, shows, rooms, arch?.createArch(site), about?.createAbout(site)].filter(Boolean)
 
-  let was = null
+  let was = null, sent = !engine || !!navigator.connection?.saveData
   function measure() {
     const s = was = size()
     for (const p of parts) p.measure(s)
@@ -122,6 +123,7 @@ export function start({ desk, hall, arch, about }, { only } = {}) {
     if (!sub.covers) { for (const p of parts) p.frame(home, dt); bar() }
     // Once things have come to rest, the place is noted for a reload. A phone may throw the page away in the background, without a word.
     if (Math.abs((top ?? home) - seen) > 0.5) { seen = top ?? home; still = 0 } else if (still < 0.3 && (still += dt) >= 0.3 && !steps.moving) sub.sign()
+    if (!sent && !sub.isOpen && steps.stops.findIndex(s => s.id === steps.at) > 1 && engine.stages.some(s => s.view)) { sent = true; onward(site) } // at the third stop somebody is on the way down, and not only having a look
     engine?.frame((now - began) / 1000, dt, { home: sub.covers ? null : home, top })
   })
   return Object.assign(site, { measure, parts })

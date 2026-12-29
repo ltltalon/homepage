@@ -1,9 +1,8 @@
 // Talon rides with the little courier. The gallery and the other exhibits
 // can already run while his skinned mesh and the shared face sheet load.
 import * as THREE from 'three'
-import { character, DESK_SCALE } from '../desk/figure/model.js'
+import { DESK_SCALE, loadHost } from '../desk/figure/model.js'
 import { later } from '../lib/keep.js'
-import { small } from '../lib/small.js'
 import { softDark } from './boards/soft.js'
 import { journey } from './host/trip.js'
 import { createPerformer } from './host/perform.js'
@@ -17,7 +16,6 @@ export function createHost(ctx, robot, enter) {
   rider.scale.setScalar(1.7 / DESK_SCALE)
   shade.mesh.visible = false
   let performer, lastShade = -1
-  const load = () => character(import.meta.env.BASE_URL + small('models/host.glb'), 2)
   async function board(actor) {
     actor.object.rotation.y = Math.PI
     actor.meshes.Shell.boundingSphere = new THREE.Sphere(new THREE.Vector3(-0.35, 4.45, -0.37), 5.7) // where he is among what is drawn before and after him. To find out, three would move each of his 32,000 corners with its bones
@@ -37,7 +35,7 @@ export function createHost(ctx, robot, enter) {
     }
     performer = createPerformer(actor, ctx.calm)
   }
-  const ready = load().then(board).catch(err => { console.error('[hall] host', err); later(load).then(actor => actor && board(actor)) })
+  const ready = loadHost().then(board).catch(err => { console.error('[hall] host', err); later(loadHost).then(actor => actor && board(actor)) })
 
   return {
     object, hit, ready,

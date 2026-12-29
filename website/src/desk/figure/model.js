@@ -79,4 +79,6 @@ export async function loadFigure(came) {
   return f
 }
 export const loadArms = () => character(armsUrl, 0)
+/** Talon in the exhibition. */
+export const loadHost = () => character(take(small('models/host.glb'), url => loader.loadAsync(url)), 2)
 
