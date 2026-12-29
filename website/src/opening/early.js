@@ -1,4 +1,5 @@
-// The first thing on the page that runs. It draws the opening while everything else is still on its way, so it knows nothing of the rest, and there is no three in it. vite.config.js puts it into the page itself.
+// The first thing on the page that runs. The big word fills with white from the left while the room is on its way. When all of it is there, the floor plan is drawn and rises, and the picture of the room takes its place: so nothing else has to be done while that moves.
+// It knows nothing of the rest, and there is no three in it. vite.config.js puts it into the page itself.
 // The drawing is made in a worker, which is given this same text: so it moves on evenly while the page is busy building the room. The page takes over from here in index.js.
 import { front } from '../desk/front.js'
 import { fetched } from '../lib/fetched.js'
@@ -30,8 +31,9 @@ function speak() {
   for (const b of document.querySelectorAll('.lang b')) b.classList.toggle('on', b.dataset.l === 'zh')
 }
 
-const LIMIT = 9.5 // seconds: nobody waits longer than this for the picture, its entrance included
-const ENOUGH = 8 // from here on what is still missing is not waited for any more
+const LIMIT = 10 // seconds: nobody waits longer than this for the room
+const ENOUGH = 7 // from here on what is still missing is not waited for any more
+const PACE = 0.36, FULL = 0.25 // how much of the word fills in a second, and how long the last of it takes, once everything is there
 const TOUCHED = 1.5 // and whoever touches the page has the picture this soon, or the page without it
 const SIGNS = ['pointerdown', 'wheel', 'touchmove', 'keydown']
 
@@ -45,19 +47,27 @@ function open(text) {
 
   const full = document.createElement('span'), inner = document.createElement('span'), copy = word.cloneNode(true)
   full.className = 'full'; inner.append(copy); full.append(inner); big.append(full)
-  /** `f`: how much of it is filled. Two movements that cancel each other: so it goes on by itself, whatever the page is doing. */
-  const fill = (f, time, curve = 'linear') => { for (const [el, k] of [[full, -1], [inner, 1]]) { el.style.transition = `transform ${time}s ${curve}`; el.style.transform = `translateX(${(k * (1 - f) * 100).toFixed(2)}%)` } }
+  /** The way of its edge: [how much is filled, when], from one point to the next. Two movements that cancel each other: so it goes on by itself, whatever the page is doing. */
+  let way = [[0, 0]], moves = []
+  const edge = (now = performance.now()) => { const i = way.findIndex(([, t]) => t > now); if (i < 1) return way.at(i)[0]; const [a, t] = way[i - 1], [b, u] = way[i]; return a + (b - a) * (now - t) / (u - t) }
+  function glide(...steps) {
+    const now = performance.now(); let t = now; way = [[edge(now), now], ...steps.map(([f, time]) => [f, t += time * 1000])]
+    const frames = k => way.map(([f, u]) => ({ transform: `translateX(${(k * (1 - f) * 100).toFixed(2)}%)`, offset: (u - now) / (t - now) }))
+    const was = moves; moves = [[full, -1], [inner, 1]].map(([el, k]) => el.animate(frames(k), { duration: t - now, fill: 'forwards' })); for (const m of was) m.cancel()
+  }
+  /** Evenly on to `f`, and from there slowly a little further: it never stands still. */
+  const fill = f => { const from = edge(), more = Math.max(f, from); glide([more, Math.max(0.05, (more - from) / PACE)], [Math.min(0.97, more + 0.12), 3]) }
 
   /* ---------- the drawing ---------- */
 
-  let canvas, tell = () => {}, view = null, p = 0, worker = null, late = 0, drawn, url
-  const done = new Promise(ok => { drawn = ok }), here = [], how = () => ({ view, brief: seen, p, here })
-  const free = () => { URL.revokeObjectURL(url); url = '' }
+  let canvas, tell = () => {}, view = null, p = 0, begins = null, begun = false, worker = null, late = 0, tried, drawn, url // `begins`: with which things it does, once it does
+  const done = new Promise(ok => { drawn = ok }), trial = new Promise(ok => { tried = ok }), here = [], how = () => ({ view, brief: seen, trial: begun && !begins, go: begins })
+  const free = () => { URL.revokeObjectURL(url); url = '' }, hear = what => { if (what === 'seen') { clearTimeout(late); free() } else if (what === 'tried') tried(); else drawn() }
   // the worker is called at once, while the page has nothing else to do; its canvas comes with the size of the word
   try {
     url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))
     worker = new Worker(url); worker.onerror = () => { if (view) alone(); else { worker = null; free() } }
-    worker.onmessage = e => { if (e.data === 'seen') { clearTimeout(late); free() } else drawn() }
+    worker.onmessage = e => hear(e.data)
   } catch {}
   function measure() {
     const w = root.clientWidth, h = pin.offsetHeight, gut = parseFloat(getComputedStyle($('.nav')).paddingLeft)
@@ -66,11 +76,11 @@ function open(text) {
     view = { ...at, w, h, px: Math.min(devicePixelRatio || 1, 2, Math.sqrt(4e6 / w / h)), words: w > 500 ? 11 : 7.5 }
     tell({ view })
   }
-  const sheet = () => { canvas?.remove(); canvas = document.createElement('canvas'); canvas.className = 'lines'; gl.before(canvas) }
+  const sheet = () => { canvas?.remove(); canvas = document.createElement('canvas'); canvas.className = 'lines'; canvas.style.opacity = begins ? 1 : 0; gl.before(canvas) }
   /** Without a worker it is drawn here. */
-  const alone = () => { clearTimeout(late); worker?.terminate(); worker = null; free(); if (gone) return; sheet(); tell = play(canvas, how(), what => what === 'drawn' && drawn()) }
+  const alone = () => { clearTimeout(late); worker?.terminate(); worker = null; free(); if (gone) return; sheet(); tell = play(canvas, how(), hear) }
   function start() {
-    measure(); fill(0, 0); void full.offsetWidth; fill(Math.max(0.1, p * 0.9), p > 0.12 ? 0.8 : 3, 'cubic-bezier(0, .5, .5, 1)')
+    measure(); fill(p)
     sheet()
     try {
       const off = canvas.transferControlToOffscreen()
@@ -80,7 +90,16 @@ function open(text) {
   }
   // the size of the word depends on its font, which is asked for in the head of the page
   const font = document.fonts.load('1000 40px "RF Display"').catch(() => {})
-  Promise.race([font, new Promise(ok => setTimeout(ok, 700))]).then(() => gone || start())
+  const ready = Promise.race([font, new Promise(ok => setTimeout(ok, 700))]).then(() => gone || start())
+  /** Everything is there: the word fills up, and then the drawing begins. The trial is made only now: as long as the shaders of the room are being compiled, a stroke of a new kind would have to wait for them, and the whole screen with it. */
+  async function begin() {
+    if (begun) return
+    begun = true; await ready; if (skipped || gone) return drawn()
+    const last = seen ? FULL / 2 : FULL
+    until = Math.max(until, spent + 5); glide([1, last]); tell({ trial: true }); await Promise.all([trial, new Promise(ok => setTimeout(ok, last * 1000))])
+    if (skipped || gone) return drawn()
+    begins = here; canvas.style.opacity = 1; tell({ go: here })
+  }
   document.fonts.ready.then(() => { forget(); if (on && view) measure() })
 
   /* ---------- how long it may take ---------- */
@@ -88,7 +107,7 @@ function open(text) {
   // All of this is up to nobody but this script: the page's own program may still be on its way, or never come.
   let on = true, gone = false, skipped = false, spent = 0, last = performance.now(), until = LIMIT, hurry, over
   const hurried = new Promise(ok => { hurry = ok }), ended = new Promise(ok => { over = ok })
-  const skip = () => { if (skipped) return; skipped = true; until = Math.min(until, spent + TOUCHED); hurry() }
+  const skip = () => { if (skipped) return; skipped = true; until = Math.min(until, spent + TOUCHED); hurry(); if (begun) drawn() }
   for (const e of SIGNS) addEventListener(e, skip, { capture: true, passive: true })
   const clock = setInterval(() => {
     const now = performance.now(); if (!document.hidden) spent += Math.min(0.25, (now - last) / 1000) // a tab in the background is not waited for by anybody
@@ -98,7 +117,7 @@ function open(text) {
   /** Takes the drawing away, in `time` seconds. */
   function clear(time) {
     if (gone) return
-    gone = true; clearTimeout(late); canvas?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time * 1000, fill: 'forwards' })
+    gone = true; clearTimeout(late); canvas?.animate([{ opacity: 0 }], { duration: time * 1000, fill: 'forwards' })
     setTimeout(() => { if (worker) worker.terminate(); else tell({ stop: true }); worker = null; tell = () => {}; if (url) free(); canvas?.remove() }, time * 1000 + 50)
   }
   /** It is over: the drawing goes, if it has not gone yet, and the word is a word again. The filled one was a hair wider, and goes softly. */
@@ -117,14 +136,15 @@ function open(text) {
     get on() { return on }, ended,
     /** Somebody has had enough of it. */
     get skipped() { return skipped },
-    /** It is enough to have the room, whatever is still missing: for that reason, or because it has taken long already. */
-    get late() { return skipped || spent > ENOUGH }, hurried,
+    /** Resolves when it is enough to have the room, whatever is still missing: for that reason, or because it has taken long already. */
+    hurried,
     /** The layout has changed. */
     measure() { if (view) measure() },
-    /** How much has been loaded, 0–1, and which thing is there now. The last tenth of the word fills while the colour rises. */
-    say(now, id) { if (id) here.push(id); if (now > p) { p = now; if (view) fill(Math.max(0.1, p * 0.9), 0.5) } tell({ p, id }) },
+    /** How much has been loaded, 0–1, and which thing is there now. */
+    say(now, id) { if (id) here.push(id); if (now > p) { p = now; if (view && !begun) fill(p) } },
+    begin,
     /** The picture is coming to light, in `time` seconds. */
-    enter(time) { until = spent + time + 1; fill(1, time, 'ease-in-out') },
+    enter(time) { until = spent + time + 1; if (skipped) glide([1, time]) },
   }
 }
 

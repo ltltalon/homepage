@@ -16,6 +16,28 @@ let slow = 0, owed = 0, late = false, since = 0, until = 0, last = 0, usual = 17
 const asking = [], drawing = [], lately = [usual]
 /** Fewer than twenty pictures a second, whatever is being done: then nothing is gained by waiting. */
 const poor = () => usual > 50
+// In Chrome nothing at all reaches the screen while the card makes something of a new program: up to a tenth of a second for a large one, and several at once were a third.
+// So while the big word fills (opening/), the card is given one new thing at a time, and the next when it is done with that. The page goes on meanwhile.
+let card = null, lined = false
+const line = []
+/** `renderer`: somebody is looking at the opening while it makes its first things; nothing: that is over. */
+export const facing = renderer => { card = renderer && navigator.userAgentData ? renderer.getContext() : null } // the other browsers go on moving whatever the card is doing
+/** Before something is drawn for the first time behind the opening. */
+export const air = () => (card ? new Promise(done => { line.push(done); if (!lined) single() }) : null)
+/** Before another program is asked for behind the opening: no more than two at a time. Whatever the card needs at once has to wait for all that are being compiled, and with thirty of them that was a quarter of a second. */
+export const thin = async renderer => { while (card && renderer.info.programs.filter(p => !p.isReady()).length > 1) await after(4) }
+/** After so many ms, and before anything else that waits: a timer would come last. */
+const after = delay => new Promise(done => { globalThis.scheduler?.postTask ? scheduler.postTask(done, { delay, priority: 'user-blocking' }) : setTimeout(done, delay) })
+async function single() {
+  lined = true
+  while (line.length) {
+    line.shift()(); await breath(); await null // now it has been drawn
+    const gl = card, mark = gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), until = performance.now() + 300; if (!mark) continue // it is over, or the card has gone
+    gl.flush(); while (performance.now() < until && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await after(1)
+    gl.deleteSync(mark)
+  }
+  lined = false
+}
 /** Something has just been drawn for the first time. `renderer`: it was a single thing, and can be timed. */
 export function fresh(renderer) {
   since = performance.now(); late = false
@@ -78,7 +100,10 @@ export function turns(most = 8, rest = next) {
 /** Brings `object` over to the graphics card: its programs, as it will be drawn in `scene`, and its pictures, one at a time. What is left are its corners: `rehearse`. */
 export async function bring(renderer, object, camera, scene, turn = turns()) {
   await compile(renderer, object, camera, scene, turn)
-  for (const x of held(renderer, object)) if (x.isTexture && x.image?.width !== 0) { renderer.initTexture(x); await turn() } // a picture without any width has been here already, and gone (hall/boards/prints.js)
+  for (const x of held(renderer, object)) if (x.isTexture && x.image?.width !== 0) { // a picture without any width has been here already, and gone (hall/boards/prints.js)
+    if (card && renderer.properties.get(x).__version !== x.version) await air()
+    renderer.initTexture(x); await turn()
+  }
 }
 
 const afar = new PerspectiveCamera(30, 1, 1, 3000), whole = new Vector4(); afar.position.set(0, 20, 900); afar.updateMatrixWorld()

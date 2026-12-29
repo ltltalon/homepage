@@ -106,7 +106,7 @@ let made
 export function sectionMaterial() {
   if (made) return made
   const k = Math.min(innerWidth, innerHeight) < 600 ? 40 : 64, cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k
-  const x = cv.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round'
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height); x.strokeStyle = x.fillStyle = '#fff'; x.lineCap = x.lineJoin = 'round'
   draw(x, k)
   const map = new THREE.CanvasTexture(cv); map.format = THREE.RedFormat; map.anisotropy = 8; map.flipY = false // one channel is enough: how much chalk
   map.onUpdate = () => { cv.width = cv.height = 0 } // it is on the graphics card now

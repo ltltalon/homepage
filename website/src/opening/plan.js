@@ -79,3 +79,8 @@ export const MASS = (() => {
   ring(0.6, ...SEAT, 2.3, -2.9); add(0.5, [0, F, 7.4], [0, -2.9, 7.4]); ring(0.6, -9.9, 5.4, 1.1, -4.8)
   return lines
 })()
+/** The two high walls as faces. They stand in front of the big word, so their lines have to be on blue. */
+export const FACES = (() => {
+  const top = ceiling, back = z => [[L, F, z], [Q, F, z], [Q, top(z), z], [L, top(z), z]], side = x => [[x, F, O], [x, top(O), O], [x, top(V), V], [x, F, V]]
+  return [back(O), back(B), side(R), side(Q), [[L, F, O], [L, F, B], [L, top(B), B], [L, top(O), O]], [[L, top(O), O], [Q, top(O), O], [Q, top(V), V], [R, top(V), V], [R, top(B), B], [L, top(B), B]], [[R, F, V], [Q, F, V], [Q, top(V), V], [R, top(V), V]]]
+})()

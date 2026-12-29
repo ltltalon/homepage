@@ -2,7 +2,7 @@
 // On the lab page a plain box stands in for every piece that is missing or left out; visitors never see those.
 import * as THREE from 'three'
 import { calm, clamp, damp, ease, model, ready as compiled } from '../gl/engine.js'
-import { breath, bring, dash, hurry, idle, next, rehearse, slot, swift, turns } from '../gl/turns.js'
+import { air, breath, bring, dash, facing, hurry, idle, next, rehearse, slot, swift, turns } from '../gl/turns.js'
 import { ahead, back, insist, later as again, pause } from '../lib/keep.js'
 import { small } from '../lib/small.js'
 import { createArrivals } from './room/arrive.js'
@@ -66,13 +66,13 @@ async function make({ renderer, dim, moving }, page) {
   /** Counts what is still under way: the rest of the page waits for it. */
   const wait = p => { waiting++; p.finally(() => { waiting-- }).catch(() => {}); return p }
   let shown = false; const soon = turns(16, breath), calmly = turns(10), turn = mine => (shown ? calmly : soon)(mine) // as long as the room is not to be seen, nothing in it moves, and the work may go on without a rest
-  if (opening) { hurry(true); opening.over.then(() => hurry(false)) }
+  if (opening) { hurry(true); if (!opening.brief) facing(renderer); opening.over.then(() => { hurry(false); facing(null) }) }
   /** How far the visitor is from the place of something, in stops; for the room itself it is less than nothing. Whoever is somewhere else on the page is far from all of it. */
   const far = stop => () => { const at = STOPS.findIndex(s => s.id === page.at()); return at < 0 ? 12 : stop === undefined ? -1 : stop < 0 ? 1 : Math.abs(stop - at) }
   /** Before anything that is drawn for the first time. `mine`: how much it is missed. As long as somebody waits for the room in front of a page that stands still, that takes no rest at all. What is there already and only gets finer waits until the page stands still, though no longer than a flight takes. */
   const gently = mine => {
     const until = performance.now() + 1500, wait = async () => { if (!mine) while (moving() && performance.now() < until) await next(); return slot(mine) }
-    return () => ((opening && !shown) || swift() ? turn(mine?.()) : !shown && mine?.() < 0 && !moving() ? dash(renderer) : wait())
+    return () => (opening && !shown ? turn(mine?.()).then(air) : swift() ? turn(mine?.()) : !shown && mine?.() < 0 && !moving() ? dash(renderer) : wait())
   }
   // Everything is asked for at once, and built as it comes. The weights say how much of the opening's word each fills.
   const built = job(14, 'room'), came = job(34), seated = job(4, 'figure'), file = loadFigure(came), code = new Map(Object.entries(PIECES).filter(([id]) => !page.only || page.only.includes(id)).map(([id, load]) => [id, { load, now: insist(load), done: job(3, id) }]))

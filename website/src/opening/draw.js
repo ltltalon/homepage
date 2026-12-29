@@ -3,7 +3,7 @@ import { FLOOR, STOPS } from '../desk/layout.js'
 import { eye, scale } from '../gl/fit.js'
 import { EDGE, LINES, SHEETS } from './lines.js'
 import { reader } from './pack.js'
-import { MASS, PLAN, WORDS } from './plan.js'
+import { FACES, MASS, PLAN, WORDS } from './plan.js'
 
 const clamp = x => Math.min(1, Math.max(0, x)), span = (x, a, b) => clamp((x - a) / (b - a)), ease = x => x * x * (3 - 2 * x), lerp = (a, b, k) => a + (b - a) * k
 const CHALK = '#fff8ee', BLUE = '#002fa7', { look: LOOK, az: AZ, el: EL, fov: FOV } = STOPS[0], RAD = Math.PI / 180
@@ -25,10 +25,10 @@ function read(text, count) {
 
 /* ---------- the drawing ---------- */
 
-const RISE = 1 // seconds from the plan to the room
+const PEN = 0.55, RISE = 0.9, FALL = 0.35 // seconds: the plan is drawn, it rises into the room, and the roof comes down
 /**
  * `spare`: makes another canvas and gives its context; finished lines are kept there. `brief`: for somebody who has been here before, all of it at once.
- * What it gives: `size(view)`, and `frame(t, p, here)`, which draws the moment `t`, in seconds, with `p` of everything loaded, 0–1, and the names of the things that are `here`: each is drawn when it is. That says 0 while it is under way, 1 when the picture may take its place, and 2 when nothing will change any more.
+ * What it gives: `size(view)`; `begin(here)`, which starts over with the things that are `here`, or with all of them; and `frame(t)`, which draws the moment `t`, in seconds from there. That says 0 while it is under way, 1 when the picture may take its place, and 2 when nothing will change any more.
  */
 export function createDrawing(ctx, spare, brief) {
   const { list, points } = read(LINES, Object.values(SHEETS).flat().reduce((a, b) => a + b)), edge = read(EDGE, 1)
@@ -42,12 +42,11 @@ export function createDrawing(ctx, spare, brief) {
       else parts.push({ name, kinds })
     } }
   const [walls, cut, roof, ...rest] = parts, things = [cut, ...rest], falls = brief ? null : roof // the roof comes down in one piece
-  for (const p of parts) { p.from = Infinity; p.spread ??= 0.25; p.takes ??= 0.35; p.of = p.name === 'chair' ? 'room' : p.name } // the chair comes with the room
+  for (const p of parts) { p.spread = brief ? 0.1 : p.spread ?? 0.25; p.takes = brief ? 0.24 : p.takes ?? 0.35; p.of = p.name === 'chair' ? 'room' : p.name } // the chair comes with the room
   // from left to right through the room
   for (const l of list) { const [a, b, c] = points.subarray(l.at * 3); l.u = (LOOK[0] + ca * a - sa * se * b + sa * ce * c + 14) / 32 }
-  if (brief) { for (const p of parts) { p.spread = 0.1; p.takes = 0.24 } things.forEach((p, i) => { p.from = 0.02 + i * 0.008 }); walls.from = roof.from = 0 }
 
-  let view = null, kept = null, px = new Float32Array(points.length / 3 * 2), rim = [], up = brief ? -9 : Infinity, plan = 0, was = 0
+  let view = null, kept = null, px = new Float32Array(points.length / 3 * 2), rim = [], up = 0, there = 0, end = 0 // when the plan rises, when the room stands, and when the picture may come
 
   function size(v) {
     view = v
@@ -87,22 +86,27 @@ export function createDrawing(ctx, spare, brief) {
   const [PLANS, MASSES] = [PLAN, MASS].map(all => [...new Set(all.map(l => l.w))].map(w => [w, all.filter(l => l.w === w)]))
   const masses = (put, lift, a) => { for (const [w, list] of MASSES) stroke(w, a * (w < 0.65 ? 0.6 : 0.9), () => { for (const l of list) line(put, lift, l.p) }) }
 
+  const walled = (put, lift) => { ctx.fillStyle = BLUE; ctx.globalAlpha = 1; for (const f of FACES) { ctx.beginPath(); line(put, lift, f); ctx.fill() } }
+
   /** All lines of one part. `f`: how far each has come. */
   const part = (p, f, a = 1) => p.kinds.forEach((lines, i) => lines.length && stroke(WIDE[i], TONE[i] * a, () => { for (const l of lines) chain(l, f(l)) }))
   const over = (p, t) => t >= p.from + p.spread + p.takes
 
-  function frame(t, p, here) {
+  function begin(here) {
+    const mine = things.filter(s => !here || here.includes(s.of))
+    up = brief ? -9 : PEN * 0.92; there = brief ? 0 : up + RISE
+    for (const p of parts) { p.from = Infinity; p.kept = false }
+    kept?.clearRect(0, 0, kept.canvas.width, kept.canvas.height)
+    walls.from = roof.from = there; mine.forEach((s, i) => { s.from = there + (brief ? 0.02 + i * 0.008 : i * 0.015) })
+    end = there + (brief ? 0.25 : 0.2) // the light comes from below, and what is drawn meanwhile stands higher
+  }
+  function frame(t) {
     if (!view) return 0
-    const { width: W, height: H } = ctx.canvas, dt = Math.max(0, t - was); was = t
-    // the plan goes on as fast as a pen does, but only half of it before anything has been loaded; and it does not rise before the rest is well on its way
-    if (!brief) { plan = Math.max(plan, Math.min(plan + dt / 0.8, 0.5 + 0.5 * clamp(p / 0.15))); if (up > t && plan > 0.92 && p >= 0.22) up = t }
-    const there = up + RISE; if (walls.from > there) walls.from = roof.from = there
-    things.forEach((s, i) => { if (s.from === Infinity && t >= there + i * 0.02 && (p >= 1 || here.has(s.of))) s.from = t })
-
+    const { width: W, height: H } = ctx.canvas, plan = t / PEN, k = ease(span(t, up, there))
     pen(); ctx.clearRect(0, 0, W, H)
-    const k = up > t ? 0 : ease(span(t, up, there))
     if (k < 1) {
       const put = look(k), lift = k && ease(span(t, up + 0.1, there)), a = 1 - k
+      if (lift > 0) walled(put, lift)
       for (const [w, list] of PLANS) stroke(Math.max(0.5, w), a * (w < 0.5 ? 0.6 : 1), () => { for (const l of list) line(put, lift, l.p, span(plan * 1.25, l.from, l.from + 0.25)) })
       ctx.fillStyle = CHALK; ctx.globalAlpha = a * span(plan, 0.6, 1) * 0.9; ctx.font = `500 ${view.words * view.px}px ui-sans-serif, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
       for (const [text, at, upright] of WORDS) { put(at, lift, o); ctx.save(); ctx.translate(...o); if (upright) ctx.rotate(-Math.PI / 2); ctx.fillText(text, 0, 0); ctx.restore() }
@@ -110,7 +114,7 @@ export function createDrawing(ctx, spare, brief) {
       return 0
     }
     // The room stands. What is behind it goes out of sight, the roof comes down, and the volumes give way to what they stand for.
-    const down = brief ? 1 : 1 - (1 - span(t, there, there + 0.4)) ** 3
+    const down = brief ? 1 : 1 - (1 - span(t, there, there + FALL)) ** 3; if (down < 1) walled(look(1), 1)
     ctx.globalAlpha = down; ctx.fillStyle = BLUE; ctx.beginPath(); for (let i = 0; i < rim.length; i += 2) ctx.lineTo(rim[i], rim[i + 1]); ctx.fill()
     for (const p of parts) if (!p.kept && (p === falls ? down === 1 : over(p, t))) keep(p)
     ctx.globalAlpha = 1; ctx.drawImage(kept.canvas, 0, 0)
@@ -119,7 +123,7 @@ export function createDrawing(ctx, spare, brief) {
       if (p === falls) { ctx.save(); ctx.translate(0, (down - 1) * 5 * ce * view.unit); part(p, () => 1, span(down, 0, 0.6)); ctx.restore() } else if (t > p.from) part(p, l => span(t, p.from + l.u * p.spread, p.from + l.u * p.spread + p.takes))
     }
     const left = brief ? 0 : 1 - span(t, there, there + 0.3); if (left > 0) masses(look(1), 1, left)
-    return parts.every(p => p.kept) ? 2 : t > Math.max(...things.map(s => s.from)) + 0.32 ? 1 : 0
+    return parts.every(p => p.kept || p.from === Infinity) ? 2 : t > end ? 1 : 0
   }
   /** A finished part needs to be drawn only once more, on the canvas for those. */
   function keep(p) {
@@ -127,5 +131,5 @@ export function createDrawing(ctx, spare, brief) {
     part(p, () => 1)
     ctx = page; p.kept = true
   }
-  return { size, frame }
+  return { size, begin, frame }
 }

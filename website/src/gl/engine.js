@@ -8,7 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { keeper, pause, take } from '../lib/keep.js'
 import { HANDHELD, LOW, is } from '../lib/screen.js'
 import { small } from '../lib/small.js'
-import { beat, clear, firsts, free, fresh, turns } from './turns.js'
+import { beat, clear, firsts, free, fresh, thin, turns } from './turns.js'
 import './shaders.js'
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -109,6 +109,7 @@ export async function compile(renderer, object, camera, scene = object, turn = n
     if (shade && (o.castShadow || o.customDepthMaterial)) for (const m of [o.material].flat()) ask(renderer, o, veil(o, m), scene, programs) // whatever has a material for its shadow will throw one, if not yet
     if (plain) ask(renderer, o, plain, scene, programs)
     if (turn) await turn()
+    await thin(renderer)
   }
   await ready(renderer, programs, turn)
 }
@@ -366,7 +367,7 @@ export function createEngine() {
       state.drag.x += dx; state.drag.y += dy; state.drag.vx = dx; state.drag.vy = dy
     })
     canvas.addEventListener('pointerdown', e => {
-      if (e.button || !e.isPrimary) return // a second finger does not take the drag over
+      if (e.button || !e.isPrimary || stage.reveal) return // a second finger does not take the drag over, and in the opening a touch only means: go on (opening/)
       at(e); id = e.pointerId; lx = e.clientX; ly = e.clientY; moved = 0; state.drag.on = true
       canvas.setPointerCapture(id); canvas.classList.add('is-held')
       stage.view?.press?.(state)
@@ -444,6 +445,7 @@ export function createEngine() {
         if (s.view && !s.asleep && !s.view.busy && now - moved > 3000) sleep(s) // the visitor stays where they are
         continue
       }
+      if (s.rests) continue // for a moment something else has the card to itself (opening/)
       if (s.asleep) { s.asleep = false; [s.canvas.width, s.canvas.height] = s.px }
       const st = s.state
       st.t = t; st.dt = dt

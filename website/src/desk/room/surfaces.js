@@ -9,7 +9,7 @@ const once = (key, make) => { if (!made.has(key)) made.set(key, make()); return 
 
 export function texture(w, h, draw, repeat = true) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h
-  draw(cv.getContext('2d'), w, h)
+  draw(cv.getContext('2d', { willReadFrequently: true }), w, h) // drawn by the processor: the card would stand still for a quarter of a second, just when the word begins to fill
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping

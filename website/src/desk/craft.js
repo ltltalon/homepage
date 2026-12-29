@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ready, scout } from '../gl/engine.js'
+import { air } from '../gl/turns.js'
 import { PAINT, paint } from './kit.js'
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color()
@@ -179,7 +180,7 @@ const SAMPLES = ['ply', 'pages', 'terrazzo', 'marble', 'concrete', 'cork', 'clot
 let picture
 function stuffs() {
   if (picture) return picture
-  const W = 1024, cv = document.createElement('canvas'), x = cv.getContext('2d'), roll = dice(17), HALF = W / 2, S = W / 4
+  const W = 1024, cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true }), roll = dice(17), HALF = W / 2, S = W / 4
   cv.width = cv.height = W; x.fillStyle = '#fff'; x.fillRect(0, 0, W, W)
   const inside = (left, top, w, h, draw) => { x.save(); x.beginPath(); x.rect(left, top, w, h); x.clip(); x.translate(left, top); draw(w, h); x.restore() }
   inside(0, 0, W, HALF, (w, h) => {
@@ -294,7 +295,7 @@ export function askShaded(renderer) {
  * `walls`: large faces nearby that take light away, as [middle, normal, size]. `dark`: what is left in the deepest corner. `only`: the parts to darken, if not all.
  */
 export async function shaded(renderer, parts, { walls = [], dark = 0.32, looks = 72, only = parts, power = 1 } = {}) {
-  await ready(renderer, tools)
+  await ready(renderer, tools); await air()
   const bare = g => { const b = new THREE.BufferGeometry(); b.setAttribute('position', g.attributes.position); b.setAttribute('normal', g.attributes.normal); b.setIndex(g.index); return b }
   const body = mergeGeometries(parts.map(bare)), mine = mergeGeometries(only.map(bare)), n = mine.attributes.position.count, W = 256, H = Math.ceil(n / W), cell = new Float32Array(n * 2)
   for (let i = 0; i < n; i++) { cell[i * 2] = ((i % W) + 0.5) / W * 2 - 1; cell[i * 2 + 1] = (Math.floor(i / W) + 0.5) / H * 2 - 1 }

@@ -1,7 +1,7 @@
 // What every piece in the room shares: colours, plain materials, and the light.
 import * as THREE from 'three'
 import { calm, clamp, damp, lerp, mirror, ready, scout, shade } from '../gl/engine.js'
-import { fresh } from '../gl/turns.js'
+import { air, fresh } from '../gl/turns.js'
 import { createLeaves } from './room/leaves.js'
 
 /** Colours of the room. The room itself stays pale, so that the projects carry the colour. */
@@ -163,7 +163,7 @@ export function lights(scene, env, renderer) {
     /** Makes the light of the day. To be waited for before the first picture; until then what shines is black. `turn`: gl/turns.js. */
     async dawn(turn) {
       const { programs } = noon; leaves.draw(scout(renderer, programs), 0, 0)
-      await ready(renderer, programs, turn); const made = noon.make()
+      await ready(renderer, programs, turn); await air(); const made = noon.make()
       if (scene.environment === sky) scene.environment = made
       sky = made
     },
