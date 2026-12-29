@@ -1,0 +1,11 @@
+/* The opening (opening/): the room as a drawing, in front of the big word and behind everything else, until the picture comes to light. */
+.lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.is-opening .desk-word > .fit { color: var(--page); -webkit-text-stroke: 2px var(--chalk); paint-order: stroke fill; }
+/* The same word once more, filled, in a window that comes in from the left while the word in it stays where it is. */
+.desk-word .full { position: absolute; inset: -8px; overflow: hidden; }
+.desk-word .full, .desk-word .full > span { will-change: transform; transform: translateX(-100%); }
+.desk-word .full > span { display: block; padding: 8px; transform: translateX(100%); }
+.desk-word .full .fit { color: var(--chalk); -webkit-text-stroke: 2px var(--chalk); } /* as wide as the outline, or a seam would show between the two */
+@media (max-width: 760px) and (min-resolution: 2dppx) { .is-opening .desk-word > .fit, .desk-word .full .fit { -webkit-text-stroke-width: 1px; } } /* on a phone the letters are narrow, and the slit in the O would close */
+.is-opening .hero-copy { opacity: 1; transition: none; }
+.is-opening .is-ready .hour { opacity: 0; visibility: hidden; }

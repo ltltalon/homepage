@@ -1,7 +1,7 @@
 // The head lifts off its standard base and comes back down. Then the finished cap drops into the one empty place on a keyboard, next to five others,
 // and the visitor can type on it.
 import * as THREE from 'three'
-import { calm, clamp, damp, ease, easeIO, lerp, model, shadows, shadowPlane, span, stand, sun, turntable } from './engine.js'
+import { calm, clamp, damp, ease, easeIO, lerp, model, shadows, shadowPlane, span, stand, sun, turntable, watch } from './engine.js'
 import { createBoard, NECK, U } from './keys/board.js'
 import { ghost, listen } from './keys/typing.js'
 
@@ -12,7 +12,7 @@ const CABLE = { plug: 40, coil: [[72, -86], [182, -90]], tail: [[262, 4, -88], [
 export const buildKeycap = () => async ({ env, stage }) => {
   const { scene, camera, need, aim } = stand(env, { fov: 20, w: 30, h: 38, power: 0.75 }), fine = stage.state.show ? 1 : 2 // half as fine on the home page: there it is one of six, and the large one takes 128 megabytes
   camera.near = 10; camera.far = 4000
-  const light = sun(scene, { power: 2.5, pos: [-110, 190, 90], area: 190, map: 2048 * fine, radius: 2 * fine, bias: -0.0005 })
+  const light = sun(scene, { power: 2.5, pos: [-110, 190, 90], area: 190, map: 2048 * fine, radius: 2 * fine, bias: -0.0005 }), moved = watch(light)
   light.shadow.camera.far = 700; light.shadow.normalBias = 0.25
 
   const [file, board] = await Promise.all([model('keys/golden'), createBoard({ colors: BROWN, way: CABLE, without: 'F1' })])
@@ -59,7 +59,7 @@ export const buildKeycap = () => async ({ env, stage }) => {
       board.aim(live && st.pointer.over && !calm ? sight(st) : null)
       if (hop >= 0) { const i = Math.floor(hop / 0.08); hop += dt; const j = Math.floor(hop / 0.08); if (j !== i && j >= 1 && j <= 5) board.stars[j].until = now() + 80; if (j > 5) hop = -1 }
       if (live && !calm && !typing.size && !board.held) { const c = hands.step(dt), k = c && board.byCode.get(c); if (k) k.until = now() + 85 }
-      board.step(dt, { hover, ease: calm ? 0 : 1 })
+      if (board.step(dt, { hover, ease: calm ? 0 : 1 })) light.shadow.needsUpdate = true
 
       /* the cap: turning in the air, then one key among the others */
       const high = HIGH * (1 - easeIO(span(p, 0.54, 0.7)) * 0.45) * (1 - drop)
@@ -76,6 +76,7 @@ export const buildKeycap = () => async ({ env, stage }) => {
       need.el = lerp(0.82, 0.2 - lift * 0.02, near) + s.pitch
       need.az = lerp((st.portrait ? 0.62 : -0.16) + (st.pointer.over && !calm ? st.pointer.x * 0.05 : 0) - Math.tanh(s.yaw * 0.7) * 0.5, 0, near)
       world.position.z = -at.z * near
+      moved(slide, near, lift, high, seat.y, seat.nod, seat.yaw, ...cap.quaternion)
       aim(st)
     },
   }

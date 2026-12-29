@@ -5,6 +5,7 @@
 // How light the rooms are otherwise comes from build.py, in one picture: red with the ground raised, green with it closed, blue what the lamps in the rooms give.
 import * as THREE from 'three'
 import plan from './crack-trees-and-komorebi-plan.json'
+import { compile } from '../../gl/engine.js'
 import { LOW, PHONE, is } from '../../lib/screen.js'
 import { shade, stuff } from './shelf.js'
 
@@ -46,7 +47,8 @@ const LOOK = many => `
     return mix(1., mix(l.r, l.g, far), smoothstep(l.b - .004, l.b + .016, q.z));
   }`
 
-export function createLight(renderer, pieces) {
+/** `turn`: see gl/turns.js. */
+export async function createLight(renderer, pieces, turn) {
   const small = is(PHONE) || is(LOW), sharp = small ? 1024 : 2048, fine = small ? 768 : 1024
   const eye = new THREE.OrthographicCamera(-WIDE / 2, WIDE / 2, WIDE / 2, -WIDE / 2, 10, 70), way = new THREE.Vector3()
 
@@ -60,7 +62,7 @@ export function createLight(renderer, pieces) {
 
   const mask = new THREE.WebGLRenderTarget(fine, fine, { depthBuffer: false }), dapple = new THREE.WebGLRenderTarget(fine, fine, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const foot = Array.from({ length: TREES }, () => new THREE.Vector4()), wind = new Float32Array(TREES), clock = { value: 0 }
-  const crowns = leaves(foot, wind, clock), wood = new THREE.Scene(); wood.add(crowns)
+  const crowns = await leaves(foot, wind, clock, turn), wood = new THREE.Scene(); wood.add(crowns)
   const sheet = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: { uMask: { value: mask.texture } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
@@ -75,7 +77,7 @@ export function createLight(renderer, pieces) {
 
   /* ---------- what is above a point: how far the ground has come up there, 0…1 ---------- */
 
-  const W = 60, H = 36, over = new THREE.DataTexture(new Uint8Array(W * H), W, H, THREE.RedFormat), share = shares(W, H)
+  const W = 60, H = 36, over = new THREE.DataTexture(new Uint8Array(W * H), W, H, THREE.RedFormat), share = await shares(W, H, turn)
   over.minFilter = over.magFilter = THREE.LinearFilter; over.unpackAlignment = 1; over.needsUpdate = true
 
   /* ---------- materials ---------- */
@@ -128,12 +130,16 @@ export function createLight(renderer, pieces) {
     },
     /** What a material looks like from far away, where its pattern and the finer light cannot be told apart from its colour. */
     tone: (name, room) => (name === 'walnut' ? new THREE.Color(FLOOR) : name === 'accent' ? new THREE.Color(room.c) : stuff(name).color.clone()).multiplyScalar({ moss: 0.66, soil: 0.86, accent: 0.72 }[name] ?? 1),
-    /** `meshes`: what stands in the way of the light. */
+    /** `meshes`: what stands in the way of the light. Back: what to call when it takes over. */
     wear(meshes) {
-      stage.remove(...twins)
-      twins = meshes.filter(o => !o.material.name.startsWith('clear')).map(o => { const s = new THREE.SkinnedMesh(o.geometry, only); s.bindMode = THREE.DetachedBindMode; s.bind(pieces.skeleton, new THREE.Matrix4()); s.boundingSphere = o.boundingSphere; s.frustumCulled = false; return s })
-      if (twins.length) stage.add(...twins)
-      fresh = false
+      const next = meshes.filter(o => !o.material.name.startsWith('clear')).map(o => { const s = new THREE.SkinnedMesh(o.geometry, only); s.bindMode = THREE.DetachedBindMode; s.bind(pieces.skeleton, new THREE.Matrix4()); s.boundingSphere = o.boundingSphere; s.frustumCulled = false; return s })
+      return () => { stage.remove(...twins); stage.add(...next); twins = next; fresh = false }
+    },
+    /** The programs for the two pictures, before they are drawn for the first time. */
+    async ready() {
+      const was = renderer.getRenderTarget(); renderer.setRenderTarget(solid) // a program depends on where it draws
+      const all = [[stage, eye], [wood, eye], [sheet, flat]].map(([scene, camera]) => compile(renderer, scene, camera))
+      renderer.setRenderTarget(was); await Promise.all(all)
     },
     /** `moved`: a piece of the ground has. `blows`: there is wind. */
     step(object, moved, blows, dt) {
@@ -159,13 +165,14 @@ export function createLight(renderer, pieces) {
 }
 
 /** What the leaves of all the trees keep out: they are little squares that look at the sun, gathered in tufts. */
-function leaves(foot, wind, clock) {
+async function leaves(foot, wind, clock, turn) {
   let seed = 11; const r = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647) }, bell = () => (r(-1) + r(-1) + r(-1)) / 1.7
   const g = new THREE.InstancedBufferGeometry(), at = [], how = []; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3])
   for (let k = 0; k < TREES; k++) {
     // tufts are spread evenly, as on a real tree, where every leaf looks for a place in the sun; a few leaves hang further out
     const tufts = Array.from({ length: TUFTS }, (_, i) => { const y = 1 - (i + 0.5) * 1.75 / TUFTS, a = i * 2.39996 + k, s = Math.sqrt(1 - y * y) * r(0.55, 1.05); return [Math.cos(a) * s, y * 0.75, Math.sin(a) * s, r(0, 6.283)] })
     for (let i = 0; i < LEAVES; i++) { const [x, y, z, p] = tufts[i % TUFTS], wide = i % 9 ? 0.075 : 0.13; at.push(x * 0.31 + bell() * wide, 0.64 + y * 0.27 + bell() * 0.07, z * 0.31 + bell() * wide, k); how.push(p, r(0, 6.283), r(0.014, 0.025), r(0.55, 1)) }
+    await turn()
   }
   g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 4)); g.setAttribute('aHow', new THREE.InstancedBufferAttribute(new Float32Array(how), 4)); g.instanceCount = at.length / 4
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
@@ -186,13 +193,15 @@ function leaves(foot, wind, clock) {
 }
 
 /** For every piece, how much it is what lies above a point: 1 in the middle, less at its edges, where the next one begins. */
-function shares(W, H) {
+async function shares(W, H, turn) {
   const inside = (ring, x, z) => { let odd = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [a, b] = ring[i], [c, d] = ring[j]; if (b > z !== d > z && x < (c - a) * (z - b) / (d - b) + a) odd = !odd } return odd }
-  return plan.pieces.map(p => {
+  const all = []
+  for (const p of plan.pieces) {
     let a = Float32Array.from({ length: W * H }, (_, k) => { const x = ((k % W + 0.5) / W - 0.5) * BOX[0], z = (((k / W | 0) + 0.5) / H - 0.5) * BOX[1]; return inside(p.ring, x, Math.min(z, FRONT - 0.05)) ? 1 : 0 })
     for (let n = 0; n < 2; n++) for (const step of [1, W]) { const b = a; a = b.map((v, k) => (v * 2 + (b[k - step] ?? v) + (b[k + step] ?? v)) / 4) }
-    return a
-  })
+    all.push(a); await turn()
+  }
+  return all
 }
 
 /** Sheets of haze, one behind the other, that light up where the sun goes through them. */

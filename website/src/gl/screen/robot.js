@@ -1,6 +1,7 @@
 // The picture on the monitor: one robot, drawn twice. Left of the line as it used to be, right of it as it is now.
 import * as THREE from 'three'
-import { ease, model, span } from '../engine.js'
+import { compile, ease, model, span } from '../engine.js'
+import { fresh } from '../turns.js'
 import { open } from './frame.js'
 import { drawBall, looks, tangents } from './looks.js'
 import { sample } from './mips.js'
@@ -89,6 +90,16 @@ export async function buildRobot(renderer) {
   return {
     texture: out.texture, ball, map,
     ready,
+    /** Brings the four looks and the pictures over to the graphics card, one at a time. */
+    async warm(turn) {
+      for (const m of Object.values(look)) {
+        const was = renderer.getRenderTarget(); L.body.material = m
+        renderer.setRenderTarget(out); const made = compile(renderer, scene, camera, scene); renderer.setRenderTarget(was) // for where it is going to be drawn
+        await made; await turn()
+      }
+      for (const t of [map, normalMap, ball]) { renderer.initTexture(t); await turn() }
+      sampler(true)
+    },
     /** `id`: which problem. `clock`: seconds since it came up. `turn`: how far the robot has turned. `at`: where the line is, 0–1. `low`: leaves room above the robot. */
     draw({ id, clock, turn, at, w, h, still, low = false }) {
       if (out.width !== w || out.height !== h) out.setSize(w, h)
@@ -122,18 +133,19 @@ export async function buildRobot(renderer) {
       } else if (id === 'matcap') { L.body.material = look.glare; R.body.material = look.matcap }
       render(out, true)
     },
-    /** Small pictures of the opening, for the film strip: three wrong views and the right one. */
-    film(w, h) {
-      const t = new THREE.WebGLRenderTarget(w, h), px = new Uint8Array(w * h * 4), list = []
+    /** Small pictures of the opening, for the film strip: three wrong views and the right one. All are drawn before the first is fetched, for whoever asks at once has to wait until the card is through. */
+    async film(w, h, turn) {
       camera.aspect = w / h; camera.position.set(0, 0, 6.6); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
       R.body.visible = R.dark.visible = false; L.body.visible = L.dark.visible = true; L.body.material = look.coat; L.turn.rotation.y = -0.5; loupe.forEach(m => { m.visible = false }); split.value = 1
-      for (const [i, v] of [...views.wrong, views.saved, views.saved].entries()) {
-        back.material.uniforms.a.value.copy(plain(i < 4 ? DARK : MINT)); see(L, v); render(t, false); renderer.readRenderTargetPixels(t, 0, 0, w, h, px)
+      const drawn = [...views.wrong, views.saved, views.saved].map((v, i) => { const t = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); back.material.uniforms.a.value.copy(plain(i < 4 ? DARK : MINT)); see(L, v); render(t, false); return t }), px = new Uint8Array(w * h * 4), list = []
+      fresh(); await turn()
+      for (const t of drawn) {
+        renderer.readRenderTargetPixels(t, 0, 0, w, h, px); t.dispose()
         const c = document.createElement('canvas'); c.width = w; c.height = h
         const g = c.getContext('2d'), d = g.createImageData(w, h); for (let y = 0; y < h; y++) d.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4)
-        g.putImageData(d, 0, 0); list.push(c)
+        g.putImageData(d, 0, 0); list.push(c); await turn()
       }
-      t.dispose(); return list
+      return list
     },
   }
 }

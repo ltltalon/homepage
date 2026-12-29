@@ -3,8 +3,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { shadows } from '../../gl/engine.js'
-import { insist } from '../../lib/keep.js'
-import { makeFace } from './face.js'
+import { insist, take } from '../../lib/keep.js'
+import { small } from '../../lib/small.js'
+import { loadSheet, makeFace } from './face.js'
 import armsUrl from './arms.glb?url'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -45,8 +46,10 @@ function optics(glass) {
   return n => { light.value = n }
 }
 
-export async function character(url, id) {
-  const { scene } = await insist(() => loader.loadAsync(url))
+/** `gltf`: the address of the file, or a promise of what is in it. */
+export async function character(gltf, id) {
+  if (id) loadSheet().catch(() => {}) // not only when the figure is here
+  const { scene } = await (typeof gltf === 'string' ? insist(() => loader.loadAsync(gltf)) : gltf)
   const joints = {}, meshes = {}
   shadows(scene)
   scene.traverse(o => {
@@ -69,6 +72,11 @@ export async function character(url, id) {
   return { object, joints, meshes, express, dusk }
 }
 
-export const loadFigure = () => character(`${import.meta.env.BASE_URL}models/figure.glb`, 5)
+/** `came`: hears how much of the file is here, 0–1. */
+export async function loadFigure(came) {
+  const f = await character(take(small('models/figure.glb'), url => loader.loadAsync(url, came && (e => came(e.loaded / (e.total || 1e6)))), came).finally(() => came?.(1)), 5)
+  f.meshes.Shell.boundingSphere = new THREE.Sphere(new THREE.Vector3(-0.38, 4.31, -0.27), 5.8) // or three would move each of his 35,000 corners with its bones, right before his first picture, to find out where he is
+  return f
+}
 export const loadArms = () => character(armsUrl, 0)
 

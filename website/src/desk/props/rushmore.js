@@ -2,13 +2,13 @@
 // The handle has weight. Let go and it runs on, slows down, swings back once or twice and hangs still. The pointer passing by is enough to
 // set it swinging. Every now and then it turns by itself, so that nobody takes it for a statue.
 import * as THREE from 'three'
-import { clamp, compile, easeIO } from '../../gl/engine.js'
+import { clamp, easeIO } from '../../gl/engine.js'
 import { toy } from '../../gl/toy.js'
 
 const TAU = Math.PI * 2, FAST = 15 // the most it will spin, in radians per second
 const REACH = 0.26 // from the shaft to the handle
 
-export default async ({ renderer, calm }) => {
+export default async ({ calm, bring }) => {
   const object = new THREE.Group(), table = new THREE.Group()
   object.add(table)
   let now = await toy('rushmore-far')
@@ -22,9 +22,9 @@ export default async ({ renderer, calm }) => {
 
   async function detail() {
     const fine = await toy('rushmore-near')
-    let scene = object; while (scene.parent) scene = scene.parent
-    await compile(renderer, fine.object, new THREE.PerspectiveCamera(), scene)
-    fine.turn(angle); table.remove(now.object); table.add(fine.object); now = fine
+    fine.object.visible = false; table.add(fine.object)
+    await bring(fine.object)
+    fine.turn(angle); table.remove(now.object); fine.object.visible = true; now = fine
   }
 
   /* ---------- turning ---------- */
@@ -32,6 +32,7 @@ export default async ({ renderer, calm }) => {
   let angle = 0, speed = 0
   let grip = null // while held: { by: 'crank' | 'box', from, x } and the angle the hand asks for
   let motor = null, idle = 0, wait = 1.1, was = 0
+  let alone = false, owed = false // it turns by itself · it has moved, and its shadow has not
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(), axis = new THREE.Vector3(), centre = new THREE.Vector3(), p = new THREE.Vector3()
 
   // The camera sees the handle almost from the side, so it matters on which disc the hand is taken to move: the one through the point it took hold of.
@@ -64,7 +65,7 @@ export default async ({ renderer, calm }) => {
   function brush(st, dt) {
     const at = st.over && !calm ? hand(st) : null, r = at === null ? 0 : Math.hypot(p.y, p.z)
     if (at === null || r > 0.42) { brushed = null; return }
-    if (brushed !== null) { const go = near(at, brushed) - brushed; if (Math.abs(near(at, angle) - angle) < 0.7 && Math.abs(go) < 1.5) { speed = clamp(speed + clamp(go, -0.4, 0.4) * 2.6, -4, 4); if (Math.abs(go) > 0.02) { motor = null; idle = 0 } } }
+    if (brushed !== null) { const go = near(at, brushed) - brushed; if (Math.abs(near(at, angle) - angle) < 0.7 && Math.abs(go) < 1.5) { speed = clamp(speed + clamp(go, -0.4, 0.4) * 2.6, -4, 4); if (Math.abs(go) > 0.02) { motor = null; idle = 0; alone = false } } }
     brushed = at
   }
 
@@ -73,14 +74,14 @@ export default async ({ renderer, calm }) => {
     press(h, st) {
       const by = h.object.userData.kind; if (by === 'crank') takeHold(st)
       const at = by === 'crank' ? hand(st) : null
-      motor = null
+      motor = null; alone = false
       grip = { by, x: st.drag.x, y: st.drag.y, from: angle, ask: angle, off: at === null ? 0 : near(at, angle) - angle }
       return true
     },
     release() { grip = null; idle = 0; wait = 7 },
     tap(h) {
       if (h.object.userData.kind !== 'crank') return false
-      speed = clamp(speed + 11, -FAST, FAST); idle = 0; wait = 7 // enough to go over the top once or twice
+      speed = clamp(speed + 11, -FAST, FAST); idle = 0; wait = 7; alone = false // enough to go over the top once or twice
       return true
     },
     update(st) {
@@ -102,7 +103,7 @@ export default async ({ renderer, calm }) => {
         speed -= 5.2 * Math.sin(angle) * dt // the weight of the handle
         speed *= Math.exp(-1.15 * dt); speed -= Math.sign(speed) * Math.min(Math.abs(speed), 0.35 * dt)
         if (!calm && st.seen && !st.ending && Math.abs(speed) < 0.02) idle += st.dt
-        if (idle > wait) { idle = 0; wait = 7 + Math.random() * 5; motor = { t: 0, time: 2.1, from: angle, to: near(0, angle) + TAU } }
+        if (idle > wait) { idle = 0; wait = 7 + Math.random() * 5; alone = true; motor = { t: 0, time: 2.1, from: angle, to: near(0, angle) + TAU } }
       }
       speed = clamp(speed, -FAST * 1.6, FAST * 1.6)
       angle += speed * dt
@@ -115,7 +116,10 @@ export default async ({ renderer, calm }) => {
         now.heads.forEach((h, i) => { h.rotation.z = 0.02 * shake * Math.sin(angle * 2.3 + i * 1.7) })
         table.position.y = 0.006 * shake * Math.abs(Math.sin(angle)); table.rotation.z = 0.0022 * shake * Math.sin(angle)
       }
-      return moved
+      // From the chair it is so small that nobody can tell whether its shadow turns along. New ones mean those of the whole room: it asks for them when the camera comes to it, or when somebody else turns it.
+      owed ||= moved
+      if (!owed || (alone && !(st.seen && st.focus > 0))) return false
+      owed = false; return true
     },
   }
 }

@@ -8,11 +8,14 @@ import { FKEYS } from '../layout.js'
 const SCALE = 0.0132 // a little over life size, so that the six can be told apart from the chair
 const DOWN = 0.1 // the keyboard stands this much towards the sitter, to leave room for its cable
 
-export default async ({ go, open }) => {
+export default async ({ go, open, turn, bring, later }) => {
   // the coil lies behind the board, where it can be seen from the chair; from there the cable passes the screen on its right and leaves over the back edge of the desk
   const mm = (x, y, z) => [(x + 0.2) / SCALE, y / SCALE, (z - 2.1 - DOWN) / SCALE], flat = (x, z) => [mm(x, 0, z)[0], mm(x, 0, z)[2]]
   const board = await createBoard({ way: { plug: 20, coil: [flat(0.55, 0.55), flat(2.05, 0.32)], tail: [mm(3.12, 0.03, 0.02), mm(3.22, 0.03, -0.6), mm(2.75, 0.03, -1.7), mm(2.62, 0.03, -2.8), mm(2.62, 0.03, -3.72), mm(2.62, -0.2, -3.9), mm(2.62, -1.2, -3.95)] } })
-  await board.level('far')
+  await board.level('bare', { turn }) // without the six, whose faces are hard to tell from outside the room
+  let six = false, fine = false
+  const make = async name => bring(await board.level(name, { turn }))
+  later(['models/keys/far.glb'], async () => { await make('far'); six = true })
   board.object.scale.setScalar(SCALE); board.object.position.z = DOWN
 
   const hit = new THREE.Mesh(new THREE.BoxGeometry(board.size.w, 24, board.size.d), new THREE.MeshBasicMaterial())
@@ -44,7 +47,7 @@ export default async ({ go, open }) => {
 
   return {
     object: board.object, hit: [hit, stars],
-    detail: () => board.level('near'),
+    detail: async () => { await make('near'); fine = true },
     leads: () => (hover?.who ? FKEYS[hover.code.slice(1) - 1] : null), // where the key under the pointer goes, for the label beside it
     tap(_, st) {
       const k = under(st)
@@ -55,7 +58,7 @@ export default async ({ go, open }) => {
     release: () => board.drop(),
     update(st) {
       last = performance.now(); here = st.focus > 0.9
-      board.show(st.focus > 0.02 && board.levels.near ? 'near' : 'far') // also while it is out of the picture: its shadow is still drawn
+      board.show(st.focus > 0.02 && fine ? 'near' : six ? 'far' : 'bare') // also while it is out of the picture: its shadow is still drawn
       if (!st.seen) return false
 
       /* the pointer */

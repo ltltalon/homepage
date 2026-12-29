@@ -2,7 +2,7 @@
 // One finger, or the mouse, turns the case or carries a sticker; two fingers turn and scale it. A picked sticker has a knob (turn and scale)
 // and a corner that is already coming off (pull it, and the sticker is gone). What is stuck where is kept in stickers/state.js.
 import * as THREE from 'three'
-import { calm, clamp, damp, lerp, shadowPlane, sun } from './engine.js'
+import { calm, clamp, damp, lerp, shadowPlane, sun, watch } from './engine.js'
 import { ART, edge, measureCuts, pictures } from './stickers/art.js'
 import { buildCase } from './stickers/case.js'
 import { buildSheet } from './stickers/sheet.js'
@@ -19,9 +19,9 @@ export const buildGraffiti = () => async ({ env, stage }) => {
   const [files] = await Promise.all([pictures(), measureCuts()])
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 1, 200)
   scene.environment = env; scene.environmentIntensity = 0.8
-  const light = sun(scene, { power: 2.2, pos: [-6, 12, 10], area: 8.5, radius: 5 }); light.target.position.set(0, 3, 0)
+  const light = sun(scene, { power: 2.2, pos: [-6, 12, 10], area: 8.5, radius: 5 }), swung = watch(light); light.target.position.set(0, 3, 0)
   const floor = shadowPlane(60, 0.3, 0x02201f); floor.rotation.x = -Math.PI / 2; floor.material.depthWrite = false; scene.add(floor)
-  const kase = buildCase({ pull: 0 }), { body } = kase, sheet = buildSheet(files)
+  const kase = await buildCase({ pull: 0 }), { body } = kase, sheet = buildSheet(files)
   scene.add(kase.object, camera); camera.add(sheet.object)
 
   const lines = [buildLine(files.cut), buildLine(files.cut)] // around the picked one, and around the one under the pointer
@@ -444,7 +444,7 @@ export const buildGraffiti = () => async ({ env, stage }) => {
     }
     for (let i = 0, h = Math.min(dt, 0.05) / 3; i < 3; i++) for (const a of ['x', 'z']) { rock.v[a] += (-rock[a] * 190 - rock.v[a] * 11) * h; rock[a] += rock.v[a] * h }
     kase.object.rotation.set(0, yaw, 0); body.rotation.set(rock.x, 0, rock.z)
-    aim(); kase.object.updateMatrixWorld()
+    aim(); kase.object.updateMatrixWorld(); swung(yaw, rock.x, rock.z)
     inv.copy(body.matrixWorld).invert(); eye.copy(camera.position).applyMatrix4(inv); up.setFromMatrixColumn(camera.matrixWorld, 1).transformDirection(inv)
 
     if (hand.mode === 'carry') carry(dt)
@@ -466,7 +466,8 @@ export const buildGraffiti = () => async ({ env, stage }) => {
         if (s === picked && c.far <= HINT * 1.05 && Math.abs(near(c.turn - corner.a)) > 1e-3) { c.turn = corner.a; s.dirty = true }
       }
       if (s.land) { s.land -= dt; if (s.land <= 0) { s.land = 0; s.lift = 0.05; press(s, 0.8); rank() } }
-      s.step(dt); s.look.u.uSize.value = s.size
+      if (s.step(dt)) light.shadow.needsUpdate = true
+      s.look.u.uSize.value = s.size
       if (!s.blend && s.where === 'sheet' && s.mesh.renderOrder === 60) s.mesh.renderOrder = 23
     }
     lines[0].show(picked?.where === 'case' && picked.strip === undefined ? picked : null, hand.mode === 'peel' ? 0 : 1, dt)

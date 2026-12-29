@@ -12,7 +12,8 @@ function out(line, by) {
   })
 }
 
-export function houses() {
+/** `turn`: see gl/turns.js. */
+export async function houses(turn) {
   const s = sheet(), open = () => spot(0.97, 0.97), low = () => spot(0.62, 0.62)
   for (const [floors, line] of [...HOMES.map(h => [h[2], h[4]]), ...OTHERS]) {
     const top = Y.ground + floors * Y.storey, a = out(line, 0.014), b = out(line, -0.018), f = out(line, 0.055), y = Y.ground + 0.02
@@ -21,6 +22,7 @@ export function houses() {
       s.light = open; wall(a, top - 0.036, top, CARD); flat(a, b, top, CARD); s.light = low; wall(b, top - 0.036, top, CARD, true)
       flat(f, line, y, FOOT); wall(f, Y.ground, y, FOOT)
     })
+    await turn()
   }
   s.light = open
   for (const [x, z, turn, top] of LIFTS) for (const [w, d, y0, y1] of [[0.3, 0.2, -0.035, 0.095], [0.13, 0.14, 0.095, 0.145]]) {

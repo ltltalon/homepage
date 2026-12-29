@@ -19,23 +19,23 @@ function clip(pts, [x0, y0, x1, y1]) {
 }
 
 let data
-/** `view`: the part of the wall that is painted, [x0, y0, x1, y1]; `at`: which place of the plan, in metres, lies in its upper left corner. */
-export async function paintPlan(view, at) {
+/** `view`: the part of the wall that is painted, [x0, y0, x1, y1]; `at`: which place of the plan, in metres, lies in its upper left corner. `turn`: see gl/turns.js. */
+export async function paintPlan(view, at, turn) {
   data ??= await (await file(`${import.meta.env.BASE_URL}data/neighbourhood.json`)).json()
   const r = ROOMS[0], P = ([x, y]) => [view[0] + (x - at[0]) / PER, view[3] - (y - at[1]) / PER], coats = []
-  const lay = (tris, tone) => { const out = []; for (const t of tris) { const p = clip(t, view); for (let i = 1; i < p.length - 1; i++) for (const q of [p[0], p[i], p[i + 1]]) out.push(r.at[0] + q[0], r.at[1] + q[1], -ROOM.d / 2 + LIFT) } if (out.length) coats.push({ at: out, tone }) }
+  const lay = async (tris, tone) => { const out = []; for (const t of tris) { const p = clip(t, view); for (let i = 1; i < p.length - 1; i++) for (const q of [p[0], p[i], p[i + 1]]) out.push(r.at[0] + q[0], r.at[1] + q[1], -ROOM.d / 2 + LIFT) } if (out.length) coats.push({ at: out, tone }); await turn() }
   const area = polys => polys.flatMap(poly => { const v = poly.map(p => new THREE.Vector2(...P(p))); if (v[0].distanceTo(v.at(-1)) < 1e-6) v.pop(); if (THREE.ShapeUtils.isClockWise(v)) v.reverse(); return THREE.ShapeUtils.triangulateShape(v, []).map(t => t.map(i => v[i].toArray())) })
   const lines = (sets, wide) => sets.flatMap(set => set.slice(1).flatMap((b, i) => {
     const [ax, ay] = P(set[i]), [bx, by] = P(b), l = Math.hypot(bx - ax, by - ay) || 1, x = (by - ay) / l * wide / 2, y = -(bx - ax) / l * wide / 2
     const q = [[ax - x, ay - y], [ax + x, ay + y], [bx + x, by + y], [bx - x, by - y]]
     return [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
   }))
-  lay(area(data.greens.filter(g => g.length > 3)), LAWN)
-  for (const o of data.outer) lay(lines([o.line], o.width / PER), ROAD)
-  lay(lines(data.kerbs, 0.07), GREY)
-  lay(lines([[...data.boundary, data.boundary[0]]], 0.16), INK)
-  lay(area(data.decor), GREY); lay(area(data.buildings.map(b => b.poly)), INK)
+  await turn(); await lay(area(data.greens.filter(g => g.length > 3)), LAWN)
+  for (const o of data.outer) await lay(lines([o.line], o.width / PER), ROAD)
+  await lay(lines(data.kerbs, 0.07), GREY)
+  await lay(lines([[...data.boundary, data.boundary[0]]], 0.16), INK)
+  await lay(area(data.decor), GREY); await lay(area(data.buildings.map(b => b.poly)), INK)
   const disc = (at, r, n) => { const [x, y] = P(at); return Array.from({ length: n }, (_, i) => [[x, y], ...[i, i + 1].map(k => [x + Math.cos(k / n * 2 * Math.PI) * r, y + Math.sin(k / n * 2 * Math.PI) * r])]) }
-  lay([...lines(data.edges.map(([a, b]) => [data.nodes[a], data.nodes[b]]), 0.26), ...Object.values(data.nodes).flatMap(p => disc(p, 0.13, 10)), ...data.gates.flatMap(g => disc(g.at, 1.15, 48))], WAY)
+  await lay([...lines(data.edges.map(([a, b]) => [data.nodes[a], data.nodes[b]]), 0.26), ...Object.values(data.nodes).flatMap(p => disc(p, 0.13, 10)), ...data.gates.flatMap(g => disc(g.at, 1.15, 48))], WAY)
   return coats
 }

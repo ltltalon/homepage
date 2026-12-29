@@ -59,22 +59,24 @@ function pool() {
   return { object: o, night: m.uniforms.night }
 }
 
-export default async ({ renderer, calm }) => {
+export default async ({ renderer, calm, turn }) => {
   const shift = o => set(o, { at: [0, BASE, Z] }), lift = ([x, y, z]) => [x, y + BASE, z + Z]
 
   /* ---------- parts ---------- */
-  const box = cabinet(), bar = meter(), all = WORD.map(letter), places = row()
+  const box = cabinet(), bar = meter(), all = [], places = row(); await turn()
+  for (const l of WORD) { all.push(letter(l)); await turn() }
   const slow = { still: { geo: [box.still, shift(frame())] }, bed: { geo: shift(bed()), at: lift([0, BED, 0]) }, gantry: { geo: shift(gantry()), at: lift([0, BED, 0]) }, spool: { geo: shift(spool(KLEIN)), at: lift(SPOOL) }, meter: { geo: shift(bar.geo), at: lift(bar.at) } }
   box.drawers.forEach((d, i) => { slow['drawer' + i] = { geo: d.geo, at: d.at } })
   all.forEach((l, i) => { slow['glyph' + i] = { geo: shift(glyph(l.shape)) } })
+  await turn()
   const tip = [0, BED, 0], onTip = o => shift(set(o, { at: tip })), at = p => lift(p.map((x, i) => x + tip[i]))
   const quick = { head: { geo: onTip(head()), at: at([0, 0, 0]) }, fan: { geo: onTip(fan()), at: at(FAN), under: 'head' }, gear: { geo: onTip(gear()), at: at(GEAR), under: 'head' } }
   const parts = [slow, quick].flatMap(l => Object.values(l)).flatMap(p => (p.geo = [p.geo].flat(Infinity).filter(Boolean)))
-  await shaded(renderer, parts, { walls: [[[0, BASE, -2.1], [0, 0, 1], 14], [[0, 0, 0], [0, 1, 0], 12]], dark: 0.3 })
-  for (const l of [slow, quick]) for (const p of Object.values(l)) p.geo = whole(p.geo)
+  await turn(); await shaded(renderer, parts, { walls: [[[0, BASE, -2.1], [0, 0, 1], 14], [[0, 0, 0], [0, 1, 0], 12]], dark: 0.3 })
+  for (const l of [slow, quick]) for (const p of Object.values(l)) { p.geo = whole(p.geo); await turn() }
 
   const material = ware(), glow = material.userData.glow, big = puppet(slow, material), small = puppet(quick, material, { cast: false, room: 2 })
-  const hose = hoses(), light = pool(), object = new THREE.Group()
+  await turn(); const hose = hoses(), light = pool(), object = new THREE.Group()
 
   // the letter that grows, and the ones that are done
   const wet = plastic(), dry = plastic(), grow = new THREE.Mesh(all[0].beads, wet.m), solid = all.map(l => mergeGeometries(l.solid)), sum = f => solid.reduce((s, g) => s + f(g), 0)

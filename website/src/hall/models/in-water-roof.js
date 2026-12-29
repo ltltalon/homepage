@@ -21,7 +21,7 @@ export function createRoof() {
   const object = new THREE.Group(), n = NU * NE, y = new Float32Array(n), v = new Float32Array(n)
   const rods = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 8, 1, true).translate(0, 0.5, 0), stuff('metal'), NU * (NE - 1))
   rods.castShadow = true; rods.frustumCulled = false; object.add(rods)
-  const fields = [] //                          [mesh, index, i, j, height of its seat]
+  let fields = [] //                            [mesh, index, i, j, height of its seat]
   let front = -99, dir = 0, slant = SLANT //    where the front is, which way it runs (0: nowhere), and how it lies: whichever way it runs, it is the first row that leads
   let waves = [], still = true
   const touch = { i: 0, j: 0, h: 0 }
@@ -47,16 +47,16 @@ export function createRoof() {
     /** How far it has come up over each line of columns, 0…1, and how fast it is moving there, 0…1. */
     lift: i => clamp(y[id(i, 2)] / (UP - SWELL)),
     rush: i => { let m = 0; for (let j = 0; j < NE; j++) m = Math.max(m, Math.abs(v[id(i, j)])); return clamp(m / 9) },
-    /** `next`: the building as it comes from its file, with one of each field in it. */
+    /** `next`: the building as it comes from its file, with one of each field in it. Back: what to call when it takes over. */
     wear(next) {
-      fields.length = 0
+      const list = []
       for (const [name, rows, seat] of [['vault', [0], WAVE], ['shade', [1, 2, 3, 4, 5, 6], SHADE]]) {
         const holder = next.getObjectByName(name), tile = holder.children[0], mesh = new THREE.InstancedMesh(tile.geometry, tile.material, rows.length * (NU - 1))
         mesh.frustumCulled = false; mesh.name = name + 's'
-        rows.forEach((j, r) => { for (let i = 0; i < NU - 1; i++) fields.push([mesh, r * (NU - 1) + i, i, j, seat]) })
+        rows.forEach((j, r) => { for (let i = 0; i < NU - 1; i++) list.push([mesh, r * (NU - 1) + i, i, j, seat]) })
         holder.parent.add(mesh); holder.removeFromParent()
       }
-      pose()
+      return () => { fields = list; pose() }
     },
     /** Up or down; halfway it turns round where it is. */
     go(open, calm) {

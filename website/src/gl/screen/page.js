@@ -87,7 +87,7 @@ export function drawPage(g, l, now, lang) {
   g.textAlign = 'left'
   if (!l.code) { // beside the robot
     const [x, room, most] = l.big, lines = say(id + '.big').split('|').map(s => s.trim())
-    g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(6, 22, 16, .5)'; g.shadowBlur = 30
+    g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(6, 22, 16, .5)'; g.shadowBlur = 30 * g.getTransform().a // the only thing that does not grow with the canvas
     let size = most; for (g.font = font('big', size, 1000); lines.some(s => g.measureText(s).width > room); g.font = font('big', size, 1000)) size *= 0.96
     const step = size * (lang === 'zh' ? 1.14 : 0.98), middle = (l.tabs + H - l.bar) / 2 + size * 0.36
     g.fillStyle = '#fff'; lines.forEach((s, i) => g.fillText(s, x, middle + (i - (lines.length - 1) / 2) * step)); g.shadowBlur = 0

@@ -2,7 +2,7 @@
 // From the chair it is a flat picture. When the camera comes to rest in front of it, the picture grows into a relief,
 // and the pointer carries a small lamp across it. Left alone, the lamp wanders by itself.
 import * as THREE from 'three'
-import { clamp, compile, damp, ease, lerp } from '../../gl/engine.js'
+import { clamp, damp, ease, lerp } from '../../gl/engine.js'
 import { REAL, carve, front, heights, picture, settings, sunOver, surface } from '../../gl/slab.js'
 
 const H = 5.58, W = (H * REAL.w) / REAL.h // the relief
@@ -19,9 +19,9 @@ function layers() {
   return t
 }
 
-export default async ({ renderer, kit, calm }) => {
+export default async ({ renderer, kit, calm, bring, turn }) => {
   const object = new THREE.Group()
-  const small = await picture('relief-far')
+  const small = await picture('relief-far'); await turn()
 
   /* ---------- the board and what holds it ---------- */
 
@@ -32,9 +32,9 @@ export default async ({ renderer, kit, calm }) => {
   add(box, [edge, edge, edge, edge, ply, ply], 0, 0, BOARD.off + BOARD.t / 2)
   const brass = new THREE.MeshStandardMaterial({ color: 0xc79a4b, metalness: 0.9, roughness: 0.34 })
   const bolts = new THREE.InstancedMesh(new THREE.LatheGeometry([[0.026, -0.06], [0.026, 0.1], [0.043, 0.1], [0.043, 0.119], [0.036, 0.126], [0, 0.126]].map(p => new THREE.Vector2(...p)), 28), brass, 4)
-  const m4 = new THREE.Matrix4(), turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), one = new THREE.Vector3(1, 1, 1)
+  const m4 = new THREE.Matrix4(), level = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), one = new THREE.Vector3(1, 1, 1)
   let n = 0
-  for (const x of [-1, 1]) for (const y of [-1, 1]) bolts.setMatrixAt(n++, m4.compose(new THREE.Vector3(x * (BOARD.w / 2 - 0.077), y * (BOARD.h / 2 - 0.077), BOARD.off), turn, one))
+  for (const x of [-1, 1]) for (const y of [-1, 1]) bolts.setMatrixAt(n++, m4.compose(new THREE.Vector3(x * (BOARD.w / 2 - 0.077), y * (BOARD.h / 2 - 0.077), BOARD.off), level, one))
   bolts.castShadow = bolts.receiveShadow = true
   object.add(bolts)
 
@@ -55,12 +55,10 @@ export default async ({ renderer, kit, calm }) => {
     const [grid, big] = await Promise.all([heights(), picture('relief')])
     const tex = await surface(renderer, grid), few = matchMedia('(pointer: coarse)').matches
     u = settings(tex, grid, [W, H, RISE]); u.uWave.value = 1; u.uReach.value = LAMP.reach; u.uFrom.value.set(0, 0.86)
-    const mesh = new THREE.Mesh(front(grid, [W, H, RISE], few ? 133 : 265, few ? 256 : 512), [carve(new THREE.MeshStandardMaterial({ map: big, roughness: 0.55 }), u), carve(new THREE.MeshStandardMaterial({ color: 0xe7e4dc, roughness: 0.85 }), u)])
-    mesh.receiveShadow = true
-    renderer.initTexture(big); flat.material.map = big // the sharper picture is just as good from afar
-    let scene = object; while (scene.parent) scene = scene.parent
-    await compile(renderer, mesh, new THREE.PerspectiveCamera(), scene)
-    mesh.visible = false; object.add(mesh); near = mesh
+    const mesh = new THREE.Mesh(await front(grid, [W, H, RISE], few ? 133 : 265, few ? 256 : 512), [carve(new THREE.MeshStandardMaterial({ map: big, roughness: 0.55 }), u), carve(new THREE.MeshStandardMaterial({ color: 0xe7e4dc, roughness: 0.85 }), u)])
+    mesh.receiveShadow = true; mesh.visible = false; object.add(mesh)
+    await bring(mesh)
+    flat.material.map = big; near = mesh // the sharper picture is just as good from afar
   }
 
   /* ---------- the lamp ---------- */

@@ -9,11 +9,11 @@ const GLASS = [5.98, 3.36], EDGE = 0.075, CHIN = 0.13 // the picture, and the ri
 const UP = 2.98, LEAN = THREE.MathUtils.degToRad(-5), HINGE = -0.42 // middle of the picture above the desk; it leans back a little; how far behind it the neck stands
 const METAL = 0xd9d6cf, SHADE = 0xb9b6af, DARK = 0x14181a
 
-export default async ({ renderer, calm }) => {
+export default async ({ renderer, calm, turn, later }) => {
   const object = new THREE.Group(), head = new THREE.Group()
   head.position.set(0, UP, 0); head.rotation.x = LEAN; object.add(head)
   const small = Math.min(innerWidth, innerHeight * 1.2) < 700
-  const screen = await buildScreen({ renderer, w: GLASS[0], h: GLASS[1], calm, lang, small }), glass = screen.object
+  const screen = await buildScreen({ renderer, w: GLASS[0], h: GLASS[1], calm, lang, small, turn, later }), glass = screen.object
   glass.position.z = 0.012; head.add(glass)
 
   const shell = paint(0xffffff, { rough: 0.46, metal: 0.35, vertexColors: true }), plastic = paint(0xffffff, { rough: 0.5, vertexColors: true })

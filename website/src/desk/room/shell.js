@@ -20,11 +20,12 @@ export const SURFACES = {
 }
 
 /** Gives back what can move, `roof` and `window`, each with an `object`, its `hits`, `push` and `update`; and `cut`, the faces the saw left. */
-export function buildShell(parts) {
+export async function buildShell(parts, turn) {
   const cut = createCut()
-  layFloor(parts, R.left, R.right, { right: true })
-  raiseWalls(parts, cut)
-  const roof = buildRoof(parts, cut), window = buildWindow(parts)
+  layFloor(parts, R.left, R.right, { right: true }); await turn()
+  raiseWalls(parts, cut); await turn()
+  const roof = buildRoof(parts, cut); await turn()
+  const window = buildWindow(parts); await turn()
   return { roof, window, cut: cut.build() }
 }
 

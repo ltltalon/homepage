@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { file } from '../lib/keep.js'
 import { calm, clamp, ease, easeIO, lerp, span, sun, turntable } from './engine.js'
+import { bring, rehearse, turns } from './turns.js'
 
 const N_ROBOTS = 14
 
@@ -23,8 +24,8 @@ function robotShape() {
   ])
 }
 
-export const buildSandbox = () => async ({ env, stage }) => {
-  const map = await (await file(`${import.meta.env.BASE_URL}data/neighbourhood.json`)).json()
+export const buildSandbox = () => async ({ renderer, env, stage }) => {
+  const map = await (await file(`${import.meta.env.BASE_URL}data/neighbourhood.json`)).json(), turn = turns()
   const scene = new THREE.Scene(); scene.environment = env; scene.environmentIntensity = 0.9
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 4000)
   const [W, H] = map.size, cx = 258, cy = 262
@@ -53,7 +54,9 @@ export const buildSandbox = () => async ({ env, stage }) => {
   }
   const kerbs = lines(map.kerbs, ink, 0.4, 0.25), walls = lines([...map.walls, [...map.boundary, map.boundary[0]]], ink, 0.45, 0.6)
 
-  /* buildings */
+  await turn()
+
+  /* buildings: all the roofs, and all the walls */
   const wall = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.9 }), roof = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
   const roofFlat = { value: 0 }
   for (const m of [wall, roof]) m.onBeforeCompile = sh => {
@@ -61,14 +64,17 @@ export const buildSandbox = () => async ({ env, stage }) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uInk;')
       .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, vec3(0.0062, 0.0024, 0.0018), uInk);\n#include <opaque_fragment>')
   }
-  const blocks = []
-  const block = (poly, h) => {
+  const parts = [[], []]
+  for (const [poly, h] of [...map.buildings.map(b => [b.poly, b.floors * 3]), ...map.decor.map(d => [d, 9])]) {
     const g = new THREE.ExtrudeGeometry(shape(poly), { depth: h, bevelEnabled: false })
-    const m = new THREE.Mesh(g, [roof, wall]); m.rotation.x = -Math.PI / 2; m.castShadow = m.receiveShadow = true
-    scene.add(m); blocks.push(m); return m
+    for (const { start, count, materialIndex } of g.groups) {
+      const part = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) part.setAttribute(k, new THREE.BufferAttribute(g.attributes[k].array.slice(start * 3, (start + count) * 3), 3))
+      parts[materialIndex].push(part)
+    }
+    await turn()
   }
-  for (const b of map.buildings) block(b.poly, b.floors * 3)
-  for (const d of map.decor) block(d, 9)
+  const blocks = new THREE.Mesh(mergeGeometries(parts.map(p => mergeGeometries(p)), true), [roof, wall])
+  blocks.rotation.x = -Math.PI / 2; blocks.castShadow = blocks.receiveShadow = true; scene.add(blocks); await turn()
 
   /* routes: shortest paths from each gate to every building */
   const near = {}
@@ -88,7 +94,7 @@ export const buildSandbox = () => async ({ env, stage }) => {
     return path.map(k => P(map.nodes[k]))
   }
   const jobs = []
-  for (const g of map.gates) for (const b of map.buildings) { const r = route(g.node, b.node); if (r?.length > 1) jobs.push({ r, len: r.reduce((s, p, i) => s + (i ? p.distanceTo(r[i - 1]) : 0), 0) }) }
+  for (const g of map.gates) for (const b of map.buildings) { const r = route(g.node, b.node); if (r?.length > 1) jobs.push({ r, len: r.reduce((s, p, i) => s + (i ? p.distanceTo(r[i - 1]) : 0), 0) }); await turn() }
   jobs.sort((a, b) => a.len - b.len)
   const short = jobs.filter(j => j.len > 40 && j.len < 260)
   const orange = new THREE.MeshBasicMaterial({ color: 0xff4a1c, toneMapped: false })
@@ -153,6 +159,10 @@ export const buildSandbox = () => async ({ env, stage }) => {
     })
   }
 
+  // Handed over to the graphics card one by one. Left to the first picture, all of it would go at once, in the middle of the way there.
+  await bring(renderer, scene, camera, scene, turn)
+  for (const o of [...scene.children]) if (o.material) { await rehearse(renderer, scene, o); await turn() }
+
   return {
     scene, camera, resize: makeWay,
     update(st) {
@@ -163,7 +173,7 @@ export const buildSandbox = () => async ({ env, stage }) => {
       camera.updateProjectionMatrix()
 
       // ink replaces light: buildings go black, colour drains out of the ground
-      roofFlat.value = draw
+      roofFlat.value = draw; light.shadow.autoUpdate = draw < 1 // on the plan there are none
       ground.material.opacity = 0.25 * (1 - draw)
       site.material.opacity = greens.material.opacity = 1 - draw
       kerbs.material.opacity = lerp(0.25, 0.5, draw)

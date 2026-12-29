@@ -10,7 +10,7 @@ const BOARDS = [0, 4, 7, 11].map(k => LOW + 0.36 + k * RUNG), T = 0.1, DEEP = 1.
 const CUBE = -14, AXIS = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), CUBE * Math.PI / 180) // which way it is turned, and what it rolls around
 const BOOKS = [[0.25, 1.62, 1.12, 0x46586a], [0.17, 1.44, 1.02, 0xd8d0be], [0.33, 1.72, 1.2, 0x7f8c74], [0.14, 1.36, 1.0, 0x2b2d33], [0.21, 1.56, 1.1, 0xb8ab93], [0.29, 1.5, 1.08, 0x8fa3ab], [0.16, 1.66, 1.14, 0xe9e2d2]]
 
-export default async ({ renderer, calm, place }) => {
+export default async ({ renderer, calm, place, turn: pause }) => {
   const top = i => BOARDS[i] + T / 2, still = [], moving = {}
 
   /* ---------- the shelf itself ---------- */
@@ -20,24 +20,25 @@ export default async ({ renderer, calm, place }) => {
     still.push(part(brick(X * 2 - 0.12, T, DEEP, 0.012, [32, 1, 10]), { wood: 'x', of: 'ply', stack: ['y', T], color: 0xf0d9b4, rough: 0.66, shift: i * 0.23, at: [0, y, MID] }))
     for (const s of [-1, 1]) still.push(part(brick(0.05, 0.12, DEEP - 0.1, 0.008), { color: 0xf3efe6, rough: 0.42, at: [s * (X - 0.055), y - 0.02, MID] })) // the clip that holds it on its rung
   })
+  await pause()
 
   /* ---------- what is on it ---------- */
   // below: books, one of them leaning, and the camera on two that lie down
   let x = -1.83
-  BOOKS.forEach(([w, h, d, color], i) => {
+  for (const [i, [w, h, d, color]] of BOOKS.entries()) {
     const lean = i === BOOKS.length - 1 ? 0.17 : 0, at = [x + w / 2 + lean * 0.85, top(0), MID - 0.12]
-    x += w + 0.012; moving['book' + i] = { geo: whole(set(set(book(w, h, d, color), { turn: [0, 0, lean * 180 / Math.PI] }), { at: [at[0], at[1] + lean * w / 2, at[2]] })), at: [at[0], at[1], at[2] + d / 2] }
-  })
+    x += w + 0.012; moving['book' + i] = { geo: whole(set(set(book(w, h, d, color), { turn: [0, 0, lean * 180 / Math.PI] }), { at: [at[0], at[1] + lean * w / 2, at[2]] })), at: [at[0], at[1], at[2] + d / 2] }; await pause()
+  }
   const pile = [[0.24, 1.3, 1.0, 0x9aa89a, 4], [0.16, 1.2, 0.92, 0x5d6f86, -7]]
   let y = top(0)
   for (const [w, h, d, color, turn] of pile) { still.push(set(set(set(book(w, h, d, color), { at: [0, -h / 2, 0] }), { turn: [0, 0, 90] }), { turn: [0, turn, 0], at: [1.12, y + w / 2, MID - 0.05] })); y += w }
   moving.camera = { geo: whole(set(camera(), { turn: [0, 14, 0], at: [1.1, y, MID + 0.04] })), at: [1.1, y, MID + 0.04] }
 
   // samples of materials, and the teapot
-  const rack = chips(), rx = -0.9
+  await pause(); const rack = chips(), rx = -0.9
   still.push(set(rack.foot, { at: [rx, top(1), MID + 0.1] }))
   rack.all.forEach(({ at, geo }, i) => { moving['chip' + i] = { geo: set(geo, { at: [rx, top(1), MID + 0.1] })[0], at: [rx + at[0], top(1) + at[1], MID + 0.1] } })
-  const pot = teapot([0.87, top(1), MID + 0.1], 0.35)
+  await pause(); const pot = teapot([0.87, top(1), MID + 0.1], 0.35); await pause()
 
   // the four solids
   const { cube, cone, ring, ball } = solids(), stand = (name, geo, px, pz, turn = 0) => { const at = [px, top(2), pz]; moving[name] = { geo: set(geo, { turn: [0, turn, 0], at })[0], at } }
@@ -45,16 +46,17 @@ export default async ({ renderer, calm, place }) => {
   moving.ball.at = [0.92, top(2) + 0.42, MID + 0.02]; moving.cube.at[1] += 0.38
 
   // on top: a plant that hangs down on the open side, papers in a box, rolled drawings
-  const green = trailer([[-100, 2.5], [-62, 1.7], [-20, 1.15], [28, 0.75], [-150, 0.9], [100, 0.5]]), px = -1.38, pz = MID + 0.16
+  await pause(); const green = trailer([[-100, 2.5], [-62, 1.7], [-20, 1.15], [28, 0.75], [-150, 0.9], [100, 0.5]]), px = -1.38, pz = MID + 0.16
   still.push(set(green.pot, { at: [px, top(3), pz] }))
   green.vines.forEach(({ at, geo }, i) => { moving['vine' + i] = { geo: whole(set(geo, { at: [px, top(3), pz] })), at: [px + at[0], top(3) + at[1], pz + at[2]] } })
   still.push(set(box(1.02, 0.74, 1.2), { at: [1.18, top(3), MID] }), set(rolls([[-0.44, 0.115, 0.115, 1.4], [-0.2, 0.1, 0.1, 1.3], [-0.325, 0.29, 0.095, 1.36]]), { at: [0.5, top(3), MID + 0.02] }))
 
+  await pause()
   const parts = [...still.flat(Infinity).filter(Boolean), ...Object.values(moving).map(m => m.geo)]
   await shaded(renderer, [...parts, ...pot.parts], { walls: [[[0, 0, 0], [0, 0, 1], 9]], dark: 0.3, only: parts.filter(g => g !== moving.cube.geo) }) // the cube is rolled over, its shade would roll with it
   await shaded(renderer, pot.parts, { walls: [[[0.87, top(1), MID], [0, 1, 0], 4]], dark: 0.3 }) // it turns, so its shade must be the same all round
 
-  const material = ware(), glow = material.userData.glow, doll = puppet({ rest: { geo: whole(still) }, ...moving }, material), object = new THREE.Group()
+  await pause(); const material = ware(), glow = material.userData.glow, doll = puppet({ rest: { geo: whole(still) }, ...moving }, material), object = new THREE.Group()
   const star = burst([1.1 + 0.355 * Math.cos(0.244) + 0.21 * Math.sin(0.244), y + 0.51, MID + 0.04 - 0.355 * Math.sin(0.244) + 0.21 * Math.cos(0.244)])
   object.add(doll.mesh, pot.build(), star.object)
 

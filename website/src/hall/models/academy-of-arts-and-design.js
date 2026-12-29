@@ -1,7 +1,7 @@
 // The Academy: five storeys that can be pulled apart, as in the layered drawing of the project. Notes, sources and the script it is built with: models/hall/academy-of-arts-and-design.
 // A tap opens it. Then one sees what holds it together: red stairs along the north front, one above the other, from the ground to the fourth floor.
 import * as THREE from 'three'
-import { BOARD, board, folk, pair, shade, stuff, trees } from './shelf.js'
+import { board, folk, meshes, pair, shade, stuff, trees } from './shelf.js'
 import { gaps, lifting, liftingShadow } from './academy-of-arts-and-design-layers.js'
 import { PEOPLE } from './academy-of-arts-and-design-people.js'
 
@@ -26,17 +26,17 @@ function plant(fine) {
   return wood
 }
 
-export default async ({ room, calm }) => {
-  const object = new THREE.Group(), move = gaps(WIDE), shadow = liftingShadow(move.up)
+export default async ctx => {
+  const { calm, turn } = ctx, object = new THREE.Group(), move = gaps(WIDE), shadow = liftingShadow(move.up)
   const lift = (name, more) => lifting(stuff(name, more), move.up)
 
   async function dress(next, fine) {
     const ao = fine ? await shade(NAME) : null, painted = { ao, color: '#ffffff', shaded: true }
-    next.traverse(o => { if (o.isMesh) { paint(o); o.customDepthMaterial = shadow; o.frustumCulled = false } })
+    for (const o of meshes(next)) { paint(o); o.customDepthMaterial = shadow; o.frustumCulled = false; await turn() }
     const clear = lift('clear', { opacity: 0.3 }); clear.forceSinglePass = true
     return { also: { mix: lift('card', painted), wood: lift('bass', painted), moss: lift('moss', { ao, color: '#8a9468' }), clear } }
   }
-  const { object: built, detail } = await pair(NAME, room, dress)
+  const { object: built, detail } = await pair(NAME, ctx, dress)
   const wood = new THREE.Group()
   const hit = new THREE.Mesh(new THREE.BoxGeometry(30, 1, 18).translate(0, 0.5, 0)); hit.visible = false
   wood.add(plant(false)); object.add(board(), built, wood, hit)
@@ -54,7 +54,10 @@ export default async ({ room, calm }) => {
   let greeted = false, hello = -1
   return {
     object, hit: [hit],
-    async detail() { await detail(); crowd = folk(people.map(p => p.at), { h: 0.54 }); object.add(crowd); wood.clear(); wood.add(plant(true)); stand() },
+    async detail() {
+      const { children: [all, green] } = await detail(() => new THREE.Group().add(folk(people.map(p => p.at), { h: 0.54 }), plant(true)))
+      object.add(crowd = all); wood.clear(); wood.add(green); stand()
+    },
     tap() { hello = -1; if (calm) { move.jump(!move.open); stand() } else move.go(!move.open); return true },
     update(st) {
       if (st.focus < 0.02) { greeted = false; hello = -1; if (!move.open && !move.high) return false; move.jump(false); stand(); return true }

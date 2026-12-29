@@ -3,7 +3,7 @@
 // Nothing here moves but the lift and the light: the lamps of a room come up when the camera gets there.
 import * as THREE from 'three'
 import { clamp, damp } from '../gl/engine.js'
-import { insist } from '../lib/keep.js'
+import { picture } from '../gl/picture.js'
 import { BUILT, LIFT, ROOM, TEETH } from './layout.js'
 import { lift as makeLift } from './building/lift.js'
 import { section } from './building/section.js'
@@ -19,13 +19,8 @@ const geometry = a => {
   g.setIndex(new THREE.BufferAttribute(a.index, 1))
   return g
 }
-// As a bitmap it is unpacked beside the page and not on it.
-const texture = async name => {
-  const url = `${import.meta.env.BASE_URL}models/hall/${name}.webp`, plain = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }
-  const t = new THREE.Texture(await insist(() => new THREE.ImageBitmapLoader().setOptions(plain).loadAsync(url)).catch(() => insist(() => new THREE.ImageLoader().loadAsync(url))))
-  Object.assign(t, { flipY: false, generateMipmaps: false, minFilter: THREE.LinearFilter, colorSpace: THREE.NoColorSpace, needsUpdate: true })
-  return t
-}
+/** Light that was worked out beforehand: numbers, not colours, and every piece of the building has its own small field in it, so there are no smaller copies for seeing it from afar. */
+const texture = async name => Object.assign(await picture(`models/hall/${name}.webp`, { srgb: false, flip: false, anisotropy: 1 }), { generateMipmaps: false, minFilter: THREE.LinearFilter })
 
 /** Clear glass, seen by what it mirrors: a row of tall windows somewhere behind the visitor. They slide over the panes when the camera or the lift moves. */
 const glass = () => new THREE.ShaderMaterial({
@@ -56,10 +51,10 @@ function casing() {
   return g
 }
 
-export async function buildBuilding({ renderer }) {
-  const made = shell(), object = new THREE.Group()
-  const [light, lamps] = await Promise.all(['building-light', 'building-lamps'].map(n => texture(n).catch(err => { console.error('[hall] no light map', err); return null })))
-  for (const t of [light, lamps]) if (t) renderer.initTexture(t)
+/** `turn`: see gl/turns.js. */
+export async function buildBuilding({ turn }) {
+  const pictures = ['building-light', 'building-lamps'].map(n => texture(n).catch(err => { console.error('[hall] no light map', err); return null })), made = shell(), object = new THREE.Group()
+  const [light, lamps] = await Promise.all(pictures); await turn()
   const look = {
     steel: new THREE.MeshStandardMaterial({ color: 0x1b130f, roughness: 0.42, metalness: 0.35 }),
     irons: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }), // the same, with the colours from steel.js
@@ -70,9 +65,9 @@ export async function buildBuilding({ renderer }) {
     sky: new THREE.MeshBasicMaterial({ color: 0xeef6ff, toneMapped: false, side: THREE.DoubleSide }),
   }
   const walls = new THREE.Mesh(geometry(made), surface(made, { light, lamps })), lift = makeLift(look), add = (g, m) => { const o = new THREE.Mesh(g, m); object.add(o); return o }
-  walls.receiveShadow = true
-  const irons = add(geometry(steel()), look.irons); irons.receiveShadow = true
-  add(geometry(lenses()), look.glow); add(panes(), look.sky); add(casing(), look.glass).renderOrder = 3
+  walls.receiveShadow = true; await turn()
+  const irons = add(geometry(steel()), look.irons); irons.receiveShadow = true; await turn()
+  add(geometry(lenses()), look.glow); add(panes(), look.sky); add(casing(), look.glass).renderOrder = 3; await turn()
   object.add(walls, section(), lift.object)
   lift.move(ROOM.h + BUILT.slab)
 

@@ -3,7 +3,8 @@
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { model } from '../../gl/engine.js'
-import { insist, keeper } from '../../lib/keep.js'
+import { picture } from '../../gl/picture.js'
+import { keeper } from '../../lib/keep.js'
 
 /* ---------- materials ---------- */
 
@@ -43,8 +44,8 @@ const DRAW = {
 }
 const WRAP = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [a, b]))
 function speckle(x, w, seed, from, by) {
-  const r = dice(seed), d = x.createImageData(w, w)
-  for (let i = 0; i < w * w; i++) { const v = from + r() * by; d.data.set([v, v - 0.6, v - 1.8, 255], i * 4) }
+  const r = dice(seed), d = x.createImageData(w, w), p = d.data
+  for (let i = 0; i < p.length; i += 4) { const v = from + r() * by; p[i] = v; p[i + 1] = v - 0.6; p[i + 2] = v - 1.8; p[i + 3] = 255 }
   x.putImageData(d, 0, 0)
 }
 const pattern = name => once('pattern ' + name, () => {
@@ -87,6 +88,8 @@ export function stuff(name, { color, ao = null, shaded = false, along = 'x', ...
 
 /* ---------- models from a file ---------- */
 
+export const meshes = o => { const all = []; o.traverse(x => { if (x.isMesh) all.push(x) }); return all }
+
 /** Positions come packed into 16 bits, and the node scales them back. The patterns need them at their real size. */
 function unpack(o) {
   const k = o.scale.x
@@ -101,43 +104,46 @@ function unpack(o) {
  * Gives everything in a loaded model the material its name asks for: 'card', 'grey', 'bass', 'moss' … as above. 'card.x' is card too; what comes after the dot only keeps the two apart.
  * A mesh with vertex colours is shaded by them. `ao`: a picture for all of it, in the first uv. `room`: the room it stands in, for 'accent'. `also`: { name: material } for whatever else there is.
  */
-export function make(scene, { room, ao = null, also = {} }) {
-  scene.traverse(o => {
-    if (!o.isMesh) return
+async function make(scene, { room, turn, ao = null, also = {} }) {
+  for (const o of meshes(scene)) {
     unpack(o)
     const full = o.material.name, name = full.split('.')[0], shaded = !!o.geometry.attributes.color
     o.material = also[full] ?? also[name] ?? stuff(STUFF[name] ? name : 'card', { ao: o.geometry.attributes.uv ? ao : null, shaded, ...(name === 'accent' && { color: room.c }) })
     if (!STUFF[name] && !also[full] && !also[name]) console.warn('[hall]', room.id, 'has no material for', full)
     o.castShadow = !o.material.transparent; o.receiveShadow = true
-  })
-  return scene
+    await turn()
+  }
 }
 
 /**
- * A model in two versions: `hall/<name>-far.glb` at once, and `hall/<name>.glb` when the camera is about to arrive. Hand the `detail` that comes back on to the scene.
+ * A model in two versions: `hall/<name>-far.glb` at once, and `hall/<name>.glb` when the camera is about to arrive.
  * Both have the same moving parts, under the same names; `part(name)` always gives the one that is showing.
- * `dress(scene, fine)`: called for either before it shows, for whatever has to be done to it. Return { ao, also } for `make`, if needed.
+ * `ctx`: what the scene gives to every model. `dress(scene, fine)`: called for either long before it shows, for whatever has to be done to it. Return { ao, also } for `make`, if needed, and `take`, for what has to happen at the moment it takes over.
+ * `detail(more)`: brings the finer one, and shows it when all of it is on the graphics card. `more` makes what is going to change together with it, as one object: that goes there as well, and is what comes back.
  */
-export async function pair(name, room, dress) {
+export async function pair(name, { room, turn, bring }, dress) {
   const object = new THREE.Group(); let now = null, parts = {}
-  async function show(file, fine) {
-    const { scene } = await model('hall/' + file), next = scene.clone()
-    make(next, { room, ...(await dress?.(next, fine)) })
+  async function show(file, fine, more) {
+    const { scene } = await model('hall/' + file), next = scene.clone(); let made
+    await turn(); const { take, ...look } = await dress?.(next, fine) ?? {}
+    await make(next, { room, turn, ...look })
     if (now) { // the finer one takes over in the middle of whatever is moving
+      await bring(next); made = await more?.(); if (made) await bring(made)
       const was = parts; parts = {}
       next.traverse(o => { const old = o.name && now.getObjectByName(o.name); if (old && !old.isMesh) { o.position.copy(old.position); o.quaternion.copy(old.quaternion); o.visible = old.visible } })
       object.remove(now); Object.keys(was).forEach(k => delete was[k])
     }
-    object.add(now = next)
+    take?.(); object.add(now = next)
+    return made
   }
   await show(name + '-far', false)
-  const detail = () => { shade(name).catch(() => {}); return show(name, true) } // its picture sets out together with the model, not after it
+  const detail = more => { shade(name).catch(() => {}); return show(name, true, more) } // its picture sets out together with the model, not after it
   return { object, part: n => (parts[n] ??= now.getObjectByName(n)), detail }
 }
 
 const keep = keeper()
 /** The picture that belongs to a model, `hall/<name>.webp`: how open every point lies. */
-export const shade = name => keep(name, () => insist(() => new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}models/hall/${name}.webp`)).then(t => { t.flipY = false; t.anisotropy = 4; return t }))
+export const shade = name => keep(name, () => picture(`models/hall/${name}.webp`, { srgb: false, flip: false, anisotropy: 4 }))
 
 /* ---------- what stands around ---------- */
 
@@ -167,9 +173,10 @@ function tree(seed, fine) {
   const pin = new THREE.CylinderGeometry(0.018, 0.026, 0.46, 6, 1, true).translate(0, 0.23, 0); pin.deleteAttribute('uv'); pin.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pin.attributes.position.count * 3).fill(0.2), 3))
   return mergeGeometries([g, pin])
 }
+const SHAPES = [1, 2.4, 4.1], shape = (seed, fine) => once('tree ' + seed + fine, () => tree(seed, fine))
 /** Trees, in three shapes, as three meshes. `list`: [x, y, z, height] of each. `color`: one tone or several, taken in turn. `fine`: for the version seen from nearby; the same list and seed give the same trees. */
 export function trees(list, { color = ['#8a9a5b', '#7a8c4f', '#99a466', '#6d8049'], seed = 1, wide = 1, fine = false } = {}) {
-  const r = dice(seed * 977), tones = [color].flat(), shapes = [1, 2.4, 4.1].map(s => once('tree ' + s + fine, () => tree(s, fine))), group = new THREE.Group()
+  const r = dice(seed * 977), tones = [color].flat(), shapes = SHAPES.map(s => shape(s, fine)), group = new THREE.Group()
   shapes.forEach((g, k) => {
     const mine = list.filter((_, i) => i % 3 === k); if (!mine.length) return
     const m = new THREE.InstancedMesh(g, stuff('moss', { color: '#ffffff', shaded: true }), mine.length)
@@ -193,4 +200,10 @@ export function folk(list, { h = 0.34, color = '#1a1411' } = {}) {
   list.forEach(([x, y, z, turn = 0], i) => { holder.position.set(x, y, z); holder.quaternion.setFromAxisAngle(up, turn * Math.PI / 180); holder.scale.setScalar(h); holder.updateMatrix(); m.setMatrixAt(i, holder.matrix); m.setColorAt(i, c.set(tones[i % tones.length])) })
   m.castShadow = true; m.frustumCulled = false
   return m
+}
+
+/** Fills the shelf ahead: every pattern, and the trees for both versions. All rooms need them, and each takes a while to draw. `turn`: see gl/turns.js. */
+export async function stock(turn) {
+  for (const name in DRAW) { pattern(name); await turn() }
+  for (const fine of [false, true]) for (const seed of SHAPES) { shape(seed, fine); await turn() }
 }

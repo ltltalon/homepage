@@ -3,11 +3,13 @@
 import * as THREE from 'three'
 import { character, DESK_SCALE } from '../desk/figure/model.js'
 import { later } from '../lib/keep.js'
+import { small } from '../lib/small.js'
 import { softDark } from './boards/soft.js'
 import { journey } from './host/trip.js'
 import { createPerformer } from './host/perform.js'
 
-export function createHost(ctx, robot) {
+/** `enter`: shows him when all of him is on the graphics card. */
+export function createHost(ctx, robot, enter) {
   const object = new THREE.Group(), rider = new THREE.Group(), hit = []
   const travel = journey(robot, rider), shade = softDark(2)
   object.name = 'Guide'
@@ -15,10 +17,11 @@ export function createHost(ctx, robot) {
   rider.scale.setScalar(1.7 / DESK_SCALE)
   shade.mesh.visible = false
   let performer, lastShade = -1
-  const load = () => character(`${import.meta.env.BASE_URL}models/host.glb`, 2)
-  function board(actor) {
+  const load = () => character(import.meta.env.BASE_URL + small('models/host.glb'), 2)
+  async function board(actor) {
     actor.object.rotation.y = Math.PI
-    rider.add(actor.object)
+    actor.meshes.Shell.boundingSphere = new THREE.Sphere(new THREE.Vector3(-0.35, 4.45, -0.37), 5.7) // where he is among what is drawn before and after him. To find out, three would move each of his 32,000 corners with its bones
+    await enter(actor.object, rider)
     // Small pick volumes follow the bones. No whole-body raycast per move.
     const sphere = new THREE.SphereGeometry(1, 12, 8)
     function target(name, x, y, z, w, h, d) {
@@ -34,10 +37,10 @@ export function createHost(ctx, robot) {
     }
     performer = createPerformer(actor, ctx.calm)
   }
-  load().then(board).catch(err => { console.error('[hall] host', err); later(load).then(actor => actor && board(actor)) })
+  const ready = load().then(board).catch(err => { console.error('[hall] host', err); later(load).then(actor => actor && board(actor)) })
 
   return {
-    object, hit,
+    object, hit, ready,
     update(st) {
       if (!performer) return false
       const trip = travel(st)

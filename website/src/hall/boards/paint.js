@@ -16,7 +16,7 @@ export function paintPots() {
     set(coats) {
       for (const [m, thin] of [[dark, 3], [light, 4]]) {
         const list = coats.filter(c => c.tone.length === thin), n = list.reduce((s, c) => s + c.at.length / 3, 0), at = new Float32Array(n * 3), tone = new Float32Array(n * 4); let k = 0
-        for (const c of list) { at.set(c.at, k * 3); for (let i = 0; i < c.at.length / 3; i++) tone.set([...c.tone, 1].slice(0, 4), (k + i) * 4); k += c.at.length / 3 }
+        for (const c of list) { const own = [...c.tone, 1]; at.set(c.at, k * 3); for (let i = 0; i < c.at.length / 3; i++, k++) for (let j = 0; j < 4; j++) tone[k * 4 + j] = own[j] }
         m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)).setAttribute('tone', new THREE.BufferAttribute(tone, 4)); m.visible = n > 0
       }
     },

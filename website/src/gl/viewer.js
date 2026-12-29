@@ -1,13 +1,13 @@
 // The dolly zoom behind a field-of-view slider: the subject keeps its size, everything behind it moves.
 import * as THREE from 'three'
-import { damp, ease, fit, lerp, model, shadowPlane, shadows, span, stand, sun, turntable } from './engine.js'
+import { damp, ease, fit, lerp, model, shadowPlane, shadows, span, stand, sun, turntable, watch } from './engine.js'
 
 const FOV = [20, 70]
 
 export const buildViewer = () => async ({ env, stage }) => {
   const { scene, camera, need, aim } = stand(env, { fov: 20, w: 7, h: 10, power: 0.9 })
   camera.far = 600
-  const light = sun(scene, { power: 2.6, pos: [-6, 9, 7], area: 8, radius: 4 })
+  const light = sun(scene, { power: 2.6, pos: [-6, 9, 7], area: 8, radius: 4 }), moved = watch(light)
   const bg = new THREE.Color('#9fd0b4'), ink = new THREE.Color('#16352a')
   scene.fog = new THREE.Fog(bg, 30, 120)
 
@@ -42,7 +42,7 @@ export const buildViewer = () => async ({ env, stage }) => {
       camera.fov = fov
       const text = Math.round(fov) + '°'
       if (text !== shown) shown = word.dataset.word = word.textContent = text
-      robot.rotation.y = -0.5 + p * 0.9 + s.yaw
+      robot.rotation.y = -0.5 + p * 0.9 + s.yaw; moved(robot.rotation.y)
       need.el = 0.07 + s.pitch; need.az = st.pointer.over ? st.pointer.x * 0.08 : 0
       need.y = 0.35
       const d = aim(st)

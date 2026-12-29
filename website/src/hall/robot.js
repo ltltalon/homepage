@@ -47,6 +47,7 @@ export default async ctx => {
       drum(0.06, 0.2, { at: [x * 0.62 - 0.1, 1.66, -1.38], turn: [0, 0, -90], color: 'ink' }, 0.015, 14), // hinge
     ]),
   ]))
+  await ctx.turn()
 
   /* ---------- lid ---------- */
 
@@ -61,6 +62,7 @@ export default async ctx => {
     ...[0, 1, 2, 3].map(k => box(k === 3 ? 0.2 : 0.52, 0.004, 0.035, top({ at: [0.42 - (k === 3 ? 0.17 : 0), 1.935, -0.63 + k * 0.09], turn: [0, -7, 0], color: 'ink' }), 0.001)),
   ]))
   sprung.add(lid)
+  await ctx.turn()
 
   /* ---------- what it carries ---------- */
 
@@ -75,6 +77,7 @@ export default async ctx => {
     }),
   ]))
   sprung.add(town)
+  await ctx.turn()
 
   const roll = (r, len, color, band, o) => {
     const turnsOf = [1, 0.7, 0.42].map((k, i) => turned([[r * k - 0.012, i * 0.012], [r * k, i * 0.012], [r * k, len - i * 0.03], [r * k - 0.012, len - i * 0.03], [r * k - 0.012, i * 0.012]], { color, shade: i * -0.06 }, 22))
@@ -89,6 +92,8 @@ export default async ctx => {
     box(1.0, 0.34, 0.42, { at: [0, 0.76, -1.6], color: 'ink' }, 0.06, 2),
     box(1.02, 0.05, 0.4, { at: [0, 1.42, -1.6], turn: [-6, 0, 0], color: 'ink' }, 0.02),
   ]))
+
+  await ctx.turn()
 
   /* ---------- flag, eyes, wheels ---------- */
 
@@ -162,7 +167,7 @@ export default async ctx => {
       const shut = blink < 0.14 && !ctx.calm ? Math.abs(blink - 0.07) / 0.07 : 1, aims = Math.abs(way.look) > 0.03, sees = st.pointer.over && !aims && v === 0
       look.x = damp(look.x, aims ? clamp(way.look * 0.2, -0.13, 0.13) : sees ? clamp(st.pointer.x - 0.2, -1, 1) * 0.1 : 0, 12, dt); look.y = damp(look.y, sees ? clamp(st.pointer.y, -1, 1) * 0.05 : 0, 9, dt)
       eyes.forEach((eye, i) => { eye.scale.y = Math.max(0.09, shut); eye.position.x = (i ? 1 : -1) * 0.32 + look.x; eye.position.y = EYE + look.y })
-      return moving || ![open, nod, lean, twist, sway, swing].every(x => x.still)
+      return moving || [open, nod, lean, twist, sway, swing].some(x => Math.abs(x.to - x.x) > 0.008 || Math.abs(x.v) > 0.07) // the last of a swing takes seconds, and is less than a pixel of its shadow
     },
     tap() { say(); return true },
   }

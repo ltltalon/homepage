@@ -5,8 +5,11 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { insist, keeper } from '../lib/keep.js'
-import { LOW, is } from '../lib/screen.js'
+import { keeper, pause, take } from '../lib/keep.js'
+import { HANDHELD, LOW, is } from '../lib/screen.js'
+import { small } from '../lib/small.js'
+import { beat, clear, firsts, free, fresh, turns } from './turns.js'
+import './shaders.js'
 
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const MAX_PIXELS = 5.6e6
@@ -23,7 +26,7 @@ export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt))
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const keep = keeper()
-export const model = name => keep(name, () => insist(() => loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`)))
+export const model = name => keep(name, () => take(small(`models/${name}.glb`), url => loader.loadAsync(url)))
 
 /** Centre an object on the origin and scale it so its largest side equals `size`. */
 export function fit(object, size, axis) {
@@ -46,15 +49,98 @@ export function shadows(object, cast = true, receive = true) {
 
 /** Whether the browser compiles shaders on the side. One that cannot (Firefox) stands still for each of them, up to a second. */
 const aside = renderer => renderer.extensions.has('KHR_parallel_shader_compile')
-/** Makes the programs for everything in `object` ready, as it will be drawn in `scene`. */
-export const compile = async (renderer, object, camera, scene) => { if (aside(renderer)) await renderer.compileAsync(object, camera, scene).catch(() => {}); else renderer.compile(object, camera, scene) }
+const plate = new THREE.WebGLRenderTarget(1, 1), nobody = new THREE.Camera(), bare = new WeakMap()
+/** Asks for the programs of `o` as it is drawn with `material` in the light of `scene`, but into a picture of its own and not onto the page: three writes others for that. */
+function ask(renderer, o, material, scene, programs) {
+  if (!bare.has(scene)) bare.set(scene, { traverseVisible: f => scene.traverseVisible(f) }) // its lights only: shadows know neither its sky nor its fog
+  const was = [renderer.getRenderTarget(), renderer.getActiveCubeFace(), renderer.getActiveMipmapLevel()]
+  renderer.setRenderTarget(plate)
+  renderer.compile({ traverse: f => f(Object.create(o, { material: { value: material } })), traverseVisible() {} }, nobody, bare.get(scene))
+  renderer.setRenderTarget(...was)
+  renderer.properties.get(material).programs?.forEach(p => programs.add(p))
+}
+const BEHIND = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }, veils = new Map()
+/** The material three will draw the shadow of `o` with, or one that needs the same program: it only makes its own when it draws the first shadow, and the page stands still for each of them. */
+function veil(o, m) {
+  const how = { side: m.shadowSide ?? BEHIND[m.side], map: m.map, alphaMap: m.alphaMap, alphaTest: m.alphaToCoverage ? 0.5 : m.alphaTest }
+  if (o.customDepthMaterial) return Object.assign(o.customDepthMaterial, how)
+  const blank = t => t && Object.assign(new THREE.Texture(), { channel: t.channel }), key = [how.side, how.map?.channel, how.alphaMap?.channel, how.alphaTest > 0].join()
+  if (!veils.has(key)) veils.set(key, new THREE.MeshDepthMaterial({ ...how, map: blank(how.map) ?? null, alphaMap: blank(how.alphaMap) ?? null }))
+  return veils.get(key)
+}
+/**
+ * A renderer that draws nothing and only asks for the programs which that would take, so that they are compiled side by side, and before anybody waits for them. `programs`: where they are collected.
+ * They are gone again with the materials that asked for them: whatever was drawn with this one has to stay until it is drawn in earnest.
+ */
+export function scout(renderer, programs = new Set()) {
+  const seen = new Map()
+  return Object.create(renderer, {
+    setRenderTarget: { value() {} }, clear: { value() {} },
+    render: { value(scene) {
+      scene.traverse(o => {
+        const m = scene.overrideMaterial ?? o.material
+        if (m && !seen.get(o)?.has(m)) { seen.set(o, (seen.get(o) ?? new Set()).add(m)); ask(renderer, o, m, scene, programs) }
+      })
+    } },
+  })
+}
+/**
+ * Waits until `programs` are ready. Then it has their names looked up, for three does so only when it draws with one for the first time; and the answer would have to wait for everything that is being drawn.
+ * After that nobody needs the text of their shaders any more, which the browser would keep, and the card's own version of it as well: 30 megabytes in the first view.
+ */
+export async function ready(renderer, programs, turn = null) {
+  const gl = renderer.getContext()
+  if (aside(renderer)) for (;;) { if (!free()) await clear(); if (![...programs].some(p => p.program && !p.isReady())) break; await pause(10) }
+  for (const p of programs) if (p.program) { p.getUniforms(); for (const s of gl.getAttachedShaders(p.program) ?? []) gl.detachShader(p.program, s); if (turn) await turn() }
+}
+const done = new WeakMap()
+/**
+ * Makes the programs for everything in `object` ready, as it will be drawn in `scene`, and those for its shadows. `turn` (gl/turns.js): lets others go first between two meshes; without it all of them are asked for at once.
+ * `scene.userData.plain`: a material that everything in there is drawn with as well.
+ */
+export async function compile(renderer, object, camera, scene = object, turn = null) {
+  const list = [], programs = new Set(), { plain } = scene.userData, onto = renderer.getRenderTarget() ? 'picture' : 'page'; let shade = false
+  scene.traverseVisible(o => { shade ||= o.isLight && o.castShadow })
+  object.traverse(o => { if (o.material) list.push(o) })
+  for (const o of list) {
+    const was = done.get(o); if (was?.scene === scene && was.material === o.material && was.onto === onto) continue // a room brings its things over one by one, and then comes as a whole
+    done.set(o, { scene, material: o.material, onto })
+    for (const m of renderer.compile(o, camera, scene)) renderer.properties.get(m).programs?.forEach(p => programs.add(p))
+    if (shade && (o.castShadow || o.customDepthMaterial)) for (const m of [o.material].flat()) ask(renderer, o, veil(o, m), scene, programs) // whatever has a material for its shadow will throw one, if not yet
+    if (plain) ask(renderer, o, plain, scene, programs)
+    if (turn) await turn()
+  }
+  await ready(renderer, programs, turn)
+}
+
+/** What the graphics card holds for `root` and everything in it: shapes and pictures. What it has drawn itself is not in the list: nobody could give it that again. */
+export function held(renderer, root) {
+  const all = new Set(), seen = new Set(), take = x => { if (x?.isTexture && !x.isRenderTargetTexture) all.add(x) }
+  root.traverse(o => {
+    if (o.geometry) all.add(o.geometry)
+    for (const m of [o.material ?? [], o.customDepthMaterial ?? []].flat()) {
+      if (seen.has(m)) continue
+      seen.add(m); Object.values(m).forEach(take)
+      for (const u of Object.values(renderer.properties.get(m).uniforms ?? m.uniforms ?? {})) take(u?.value)
+    }
+  })
+  return all
+}
 
 /* ---------- light ---------- */
 
-let studio
+/**
+ * What shiny things mirror, taken from `scene`. `texture` stands in for it from the start: three has to know its size when it writes the programs of whatever mirrors it. `make()` gives the real one.
+ * Its programs are asked for at once, see `scout`: wait for `ready(renderer, programs)`, or `make` has to.
+ */
+export function mirror(renderer, scene, blur) {
+  const programs = new Set(), first = new THREE.PMREMGenerator(scout(renderer, programs)), { texture } = first.fromScene(scene, blur)
+  return { texture, programs, make() { const gen = new THREE.PMREMGenerator(renderer), map = gen.fromScene(scene, blur).texture; gen.dispose(); first.dispose(); fresh(); return map } }
+}
+
+let studio = null
 /** A photo studio made of soft boxes, baked once into an environment map. */
-export function studioEnv(renderer) {
-  if (studio) return studio
+const studioEnv = renderer => (studio ??= (async () => {
   const s = new THREE.Scene()
   s.background = new THREE.Color(0.34, 0.34, 0.35)
   const panel = (w, h, power, x, y, z) => {
@@ -66,19 +152,45 @@ export function studioEnv(renderer) {
   panel(1.1, 6, 11, 6, 1, -1.2)    // rim, right
   panel(5, 1.2, 3, 0, 0.5, 7)      // fill, front
   panel(12, 12, 0.12, 0, -5, 0)    // dark floor
-  const gen = new THREE.PMREMGenerator(renderer)
-  studio = gen.fromScene(s, 0.035).texture
-  gen.dispose()
-  return studio
+  const { programs, make } = mirror(renderer, s, 0.035)
+  await ready(renderer, programs)
+  return make()
+})())
+
+/**
+ * Gives a light its shadow map, `w` × `h` points, or half as many each way on a phone, where nobody can tell. `radius`: how soft an edge is, in points of the whole one.
+ * With every map three makes a colour picture of the same size, four bytes a point, and nobody ever looks at it. Right before it looks for the map it asks for `getFrameExtents`; so it finds one there whose picture has a single byte.
+ */
+export function shade(light, w, h = w, radius = 1) {
+  const { shadow } = light, k = HANDHELD ? 0.5 : 1, extents = shadow.getFrameExtents()
+  light.castShadow = true; shadow.mapSize.set(w * k, h * k); shadow.radius = radius * k
+  shadow.getFrameExtents = () => {
+    if (!shadow.map) {
+      const { x, y } = shadow.mapSize, depthTexture = Object.assign(new THREE.DepthTexture(x, y, THREE.UnsignedIntType), { compareFunction: THREE.LessEqualCompare, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
+      shadow.map = new THREE.WebGLRenderTarget(x, y, { format: THREE.RedFormat, depthTexture })
+      shadow.camera.updateProjectionMatrix()
+    }
+    return extents
+  }
+}
+/** Gives back the shadow maps of all the lights in `scene`. They are made again for its next picture. */
+export const unshade = scene => scene.traverse(({ shadow }) => { if (shadow?.map) { shadow.map.dispose(); shadow.map = null; shadow.needsUpdate = true } })
+
+/** For a light whose shadows are only drawn when something has moved. Call it at every picture with all the numbers that say where things are; `fine` is the smallest change that counts. */
+export function watch({ shadow }, fine = 1e-4) {
+  const was = []
+  shadow.autoUpdate = false
+  return (...now) => {
+    if (now.every((v, i) => Math.abs(v - was[i]) < fine)) return
+    now.forEach((v, i) => { was[i] = v }); shadow.needsUpdate = true
+  }
 }
 
 export function sun(scene, { color = 0xffffff, power = 2.2, pos = [-3, 6, 4], area = 3, map = 2048, radius = 5, bias = -0.0004 } = {}) {
   const l = new THREE.DirectionalLight(color, power)
   l.position.set(...pos)
-  l.castShadow = true
-  l.shadow.mapSize.set(map, map)
+  shade(l, map, map, radius)
   Object.assign(l.shadow.camera, { left: -area, right: area, top: area, bottom: -area, near: 0.1, far: 60 })
-  l.shadow.radius = radius
   l.shadow.bias = bias
   l.shadow.normalBias = 0.012
   scene.add(l, l.target)
@@ -133,6 +245,7 @@ export function createEngine() {
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.debug.checkShaderErrors = import.meta.env.DEV // to ask for them the page has to wait for the graphics card, at every new program
   renderer.setPixelRatio(1)
 
   const stages = []
@@ -141,6 +254,8 @@ export function createEngine() {
   let place = 0, moved = 0 // where the page was scrolled to, and when that last changed
   const waits = !aside(renderer)
   let hushed = false // a project page is coming or going: nothing new is made meanwhile (sub/shell.js)
+  /** Whether the visitor has set something in motion: the page is being scrolled, or a project page comes or goes. */
+  const moving = () => hushed || performance.now() - moved < 150
   /** Wait for a good moment to bring something new to the graphics card: where that would stop the page, until it has stood still for a third of a second, but no longer than three. */
   async function lull() {
     const since = performance.now()
@@ -163,8 +278,8 @@ export function createEngine() {
   if (calm) for (const e of ['pointermove', 'pointerdown', 'pointerup', 'touchmove', 'wheel', 'keydown', 'click']) addEventListener(e, () => { touched = performance.now() }, { capture: true, passive: true })
   const sleeps = now => calm && !empty && since < 0.25 && now - moved > 1500 && now - touched > 4000
 
-  // How long frames take, in rounds of 50. `before`: the usual length before the last cut in resolution. `held`: the length no cut could change.
-  let round = [], last = 0, before = 0, held = 0
+  // How long frames take, in rounds of 50. `before`: the usual length before the last cut in resolution. `stuck`: the length no cut could change.
+  let round = [], last = 0, before = 0, stuck = 0
   /** Lowers the resolution when frames take too long. If that changes nothing it goes back up: then it is not the drawing that is slow, the browser holds the page at 30 frames a second, as it does on a low battery. Runs before drawing, because a canvas is empty once its size has changed. */
   function pace() {
     const now = performance.now(), took = now - last
@@ -173,14 +288,15 @@ export function createEngine() {
     if (round.push(took) < 50) return
     const usual = round.sort((a, b) => a - b)[25]
     round = []
-    if (before && usual > before * 0.85) { quality /= CUT; held = usual; before = 0; measure() }
-    else if (usual > Math.max(30, held * 1.3) && quality > 0.6) { before = usual; quality *= CUT; measure() }
+    if (before && usual > before * 0.85) { quality /= CUT; stuck = usual; before = 0; measure() }
+    else if (usual > Math.max(30, stuck * 1.3) && quality > 0.6) { before = usual; quality *= CUT; measure() }
     else before = 0
   }
 
-  function add({ section, canvas, build, preload = 1.6, root = null }) {
+  /** `lit`: it brings its own light. The others stand in the studio, and get what that looks like as `env`. */
+  function add({ section, canvas, build, preload = 1.6, root = null, lit = false }) {
     const stage = {
-      section, canvas, build, preload, root,
+      section, canvas, build, preload, root, lit,
       ctx: canvas.getContext('2d'),
       view: null, loading: false, failed: false,
       top: 0, height: 1, w: 1, h: 1,
@@ -206,23 +322,13 @@ export function createEngine() {
     stage.view = null
   }
 
-  /** What the graphics card holds for a stage. What it has drawn itself is not in the list: nobody could give it that again. */
-  function uses({ scene }) {
-    const all = new Set(), seen = new Set(), take = x => { if (x?.isTexture && !x.isRenderTargetTexture) all.add(x) }
-    scene.traverse(o => {
-      if (o.geometry) all.add(o.geometry)
-      for (const m of [o.material ?? [], o.customDepthMaterial ?? []].flat()) {
-        if (seen.has(m)) continue
-        seen.add(m); Object.values(m).forEach(take)
-        for (const u of Object.values(renderer.properties.get(m).uniforms ?? m.uniforms ?? {})) take(u?.value)
-      }
-    })
-    return all
-  }
+  const uses = view => held(renderer, view.scene)
+  /** Gives back the shadow maps of `scene` if no stage that shows it is awake: the room is shown on two of them. `stage`: one that is still building it. */
+  const dim = (scene, stage) => { if (stages.every(s => s.asleep || (s !== stage && s.view?.scene !== scene))) unshade(scene) }
   /** A stage that is out of sight gives back its canvas and its shadow maps, 50 to 150 megabytes. It gets them again with its next picture. */
   function sleep(stage) {
     if (!stage.asleep) { stage.asleep = true; stage.canvas.width = stage.canvas.height = 0 }
-    stage.view?.scene.traverse(({ shadow }) => { if (shadow?.map) { shadow.map.dispose(); shadow.map = null; shadow.needsUpdate = true } })
+    if (stage.view) dim(stage.view.scene)
   }
   /** Puts a stage to rest that is far away: its picture goes, and everything on the graphics card that no other stage uses. The models stay in memory, and when it comes near again it is built anew. */
   function rest(stage) {
@@ -234,11 +340,13 @@ export function createEngine() {
     stage.section.classList.remove('is-ready'); sleep(stage)
   }
 
-  /** Hands a stage over to the graphics card ahead of its first picture, which would otherwise stop the page: a texture at every step, and in the end a picture nobody sees. */
+  /** Hands a stage over to the graphics card ahead of its first picture, which would otherwise stop the page: a texture or a program at every step, and in the end a picture nobody sees. Before each step the card should be `free` (gl/turns.js). */
   function* warm(stage) {
-    for (const x of uses(stage.view)) if (x.isTexture) { renderer.initTexture(x); yield }
-    stage.view.update(stage.state)
-    renderer.render(stage.view.scene, stage.view.camera)
+    const { view } = stage
+    for (const x of uses(view)) if (x.isTexture) { renderer.initTexture(x); yield }
+    view.update(stage.state)
+    yield* firsts(renderer, view.scene, view.scene)
+    renderer.render(view.scene, view.camera)
     sleep(stage)
   }
 
@@ -302,9 +410,9 @@ export function createEngine() {
     if (stage.view || stage.loading || stage.failed || hushed) return
     stage.loading = true
     try {
-      const view = await stage.build({ renderer, env: studioEnv(renderer), stage, lull })
+      const view = await stage.build({ renderer, env: stage.lit ? null : await studioEnv(renderer), stage, moving, lull, dim: scene => dim(scene, stage) })
       view.resize?.(stage.state)
-      view.camera && await compile(renderer, view.scene, view.camera)
+      view.camera && !view.brought && await compile(renderer, view.scene, view.camera, view.scene, turns()) // `brought`: all of its first picture is on the card already, and whatever comes later sees to that itself
       if (stage.gone) { view.dispose?.(); return }
       stage.view = view
       stage.section.classList.add('is-ready')
@@ -318,6 +426,7 @@ export function createEngine() {
 
   /** Draw what is on screen. `at`: exact scroll position of the home page, and of the project page if one is open; leave one out and its stages rest. */
   function frame(t, dt, at) {
+    beat()
     const vh = window.innerHeight, now = performance.now(), here = at.top ?? at.home
     if (Math.abs(here - place) > 0.5) { place = here; moved = now }
     since += dt
@@ -331,7 +440,10 @@ export function createEngine() {
       const near = y + vh > s.top - vh * s.preload && y < s.top + s.height + vh * 0.6
       if (near) ensure(s)
       const top = s.top - y, bottom = top + s.height
-      if (!s.view || bottom <= 0 || top >= vh) continue
+      if (!s.view || bottom < 1 || top > vh - 1) { // sections do not end on whole pixels: less than one of them is no picture
+        if (s.view && !s.asleep && !s.view.busy && now - moved > 3000) sleep(s) // the visitor stays where they are
+        continue
+      }
       if (s.asleep) { s.asleep = false; [s.canvas.width, s.canvas.height] = s.px }
       const st = s.state
       st.t = t; st.dt = dt
@@ -345,8 +457,8 @@ export function createEngine() {
       const undo = s.pose?.(s.view, st) // the camera is somewhere else for this one picture, while the thing makes its entrance (sub/entry.js)
       renderer.render(s.view.scene, s.view.camera)
       undo?.()
-      s.ctx.globalCompositeOperation = 'copy'
-      s.ctx.drawImage(renderer.domElement, 0, 0)
+      if (s.reveal) s.reveal(s.ctx, renderer.domElement) // it comes to light bit by bit (opening/)
+      else { s.ctx.globalCompositeOperation = 'copy'; s.ctx.drawImage(renderer.domElement, 0, 0) }
       drew++
     }
   }

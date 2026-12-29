@@ -5,6 +5,7 @@ import SIZE from '../img.json' with { type: 'json' }
 let lang = 'en'
 /** Which language the helpers below print in. Set it before printing. */
 export const printIn = l => { lang = l === 'zh' ? 'zh' : 'en' }
+export const printed = () => lang
 
 export const plain = s => String(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
 const attr = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -27,7 +28,7 @@ export const out = (href, x) => `<a class="go" href="${href}" target="_blank" re
 /** A picture with its real size, so the page never jumps while loading. */
 export const img = (name, alt = '', attrs = 'loading="lazy"') => {
   const [w, h] = SIZE[name]
-  return `<img src="./img/${name}.webp" width="${w}" height="${h}" alt="${attr(plain(alt))}" decoding="async" ${attrs}>`
+  return `<img ${attrs} src="./img/${name}.webp" width="${w}" height="${h}" alt="${attr(plain(alt))}" decoding="async">` // `loading` before `src`: Chrome fetches a copy of the element at once otherwise
 }
 /** Giant line of Latin capitals. The browser stretches it to the full width of its box (src/ui/word.js). `lang`: in Chinese text Safari would space the pairs of letters differently from what it measures. */
 export const fit = (text, attrs = '', tag = 'span') => `<${tag} class="fit" lang="en" data-word="${attr(text)}" ${attrs}>${text.replace('&', '&amp;')}</${tag}>`

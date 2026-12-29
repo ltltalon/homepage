@@ -47,7 +47,7 @@ const topAt = (pts, x) => Math.max(...pts.map(([ax, ay], i) => { const [bx, by] 
 
 /* ---------- steel ---------- */
 
-function rail(crack) {
+function* rail(crack) {
   const back = [], sides = [], { y, h, deep, end } = RAIL, half = ROOM.w / 2, far = ROOM.d / 2
   const run = (list, r, wall, a, b, low = 0) => {
     const m = frame(r, wall), n = Math.max(1, Math.round((b - a) / 9)), step = (b - a) / n, look = steelOf(r), top = y - low
@@ -57,7 +57,7 @@ function rail(crack) {
   for (const r of ROOMS) {
     const broken = r.id === FAULT.room && crack !== null, low = broken ? FAULT.drop : 0
     if (broken) { const [a, wa] = crackAt(y - h / 2, crack), [b, wb] = crackAt(y - low - h / 2, crack); run(back, r, 'back', -half, a - wa); run(back, r, 'back', b + wb, half, low) } else run(back, r, 'back', -half, half)
-    run(sides, r, 'left', -end, far - deep); run(sides, r, 'right', -far + deep, end, low)
+    run(sides, r, 'left', -end, far - deep); run(sides, r, 'right', -far + deep, end, low); yield
   }
   return [back, sides]
 }
@@ -74,10 +74,10 @@ function hanger(list, r, b, pts, low, xs, m) {
 /** Between the pictures of Sihui, which follow each other like the carriages of a train: the buffers, and the hook. */
 const coupling = (a, b, y, z) => [block(BLACK, b - a + 0.1, 0.16, 0.16, (a + b) / 2, y + 0.42, z, 0.03), ...[-1, 1].flatMap(s => { const x = s < 0 ? a : b; return [block(BLACK, 0.26, 0.2, 0.2, x - s * 0.13, y, z, 0.03), block(BLACK, 0.12, 0.66, 0.4, x - s * 0.28, y, z, 0.05)] })]
 
-/** The steel and the boards: what throws a shadow, and what does not: the rods on the side walls, whose shadows would be drawn right across the back wall. */
-export function hardware(mode, crack) {
-  const [back, sides] = rail(crack)
-  for (const r of ROOMS) for (const [i, b] of HANG[r.id][mode].entries()) {
+/** The steel and the boards: what throws a shadow, and what does not: the rods on the side walls, whose shadows would be drawn right across the back wall. In steps, a room at a time. */
+export function* hardware(mode, crack) {
+  const [back, sides] = yield* rail(crack)
+  for (const r of ROOMS) { for (const [i, b] of HANG[r.id][mode].entries()) {
     if (b.paint) continue
     const m = frame(r, b.wall), z = BOARD.gap + b.off, parts = outlines(r, b, crack)
     for (const { pts, low, plain } of parts) {
@@ -87,12 +87,11 @@ export function hardware(mode, crack) {
     }
     const next = HANG[r.id][mode][i + 1]
     if (r.id === 'sihui-tracks' && next?.wall === b.wall) back.push(...coupling(b.x + b.w, next.x, b.y - b.h + 1.5, z + BOARD.deep / 2).map(g => g.applyMatrix4(m)))
-  }
-  return [mergeGeometries(back), mergeGeometries(sides)]
+  } yield }
+  const all = []; for (const list of [back, sides]) { all.push(mergeGeometries(list)); yield }
+  return all
 }
-export function hardwareMeshes(mode, crack) {
-  return hardware(mode, crack).map((g, i) => { const m = new THREE.Mesh(g, painted()); m.castShadow = i === 0; m.receiveShadow = true; m.raycast = () => {}; return m })
-}
+export const hardwareMeshes = () => [true, false].map(casts => { const m = new THREE.Mesh(new THREE.BufferGeometry(), painted()); m.castShadow = casts; m.receiveShadow = true; m.raycast = () => {}; return m })
 
 /* ---------- pictures ---------- */
 

@@ -1,7 +1,7 @@
 // The community centre: a ring of rooms under one folded roof. A tap takes the roof off in one piece, with the terraces and the hall that stand on it:
 // it comes straight up from the heads of the slanted columns, turns back and stays there, its wooden underside towards us, and in front of it lies the plan. Notes, sources and the script it is built with: models/hall/courtyard-community-center.
 import * as THREE from 'three'
-import { board, folk, pair, shade, stuff, trees } from './shelf.js'
+import { board, folk, meshes, pair, shade, stuff, trees } from './shelf.js'
 import { balloon } from './courtyard-community-center-balloon.js'
 import { lid } from './courtyard-community-center-lid.js'
 
@@ -53,16 +53,16 @@ const ABOVE = [[1010, 690, 3.6, 200], [1250, 1240, 3.6, 270], [2560, 800, 3.6, 2
 const CHILD = [2462, 452, 0, 300], tall = 0.9, SMALL = 0.62 // the child is that much of a grown-up
 const PAINT = ['#1a1411', '#3a332e', '#54606e', '#1a1411', '#6b5646']
 
-export default async ({ room, calm }) => {
-  const object = new THREE.Group()
+export default async ctx => {
+  const { room, calm, turn } = ctx, object = new THREE.Group()
 
   async function dress(next, fine) {
     const ao = fine ? await shade(NAME) : null, painted = { ao, color: '#ffffff', shaded: true }
-    next.traverse(o => { if (o.isMesh) paint(o, room) })
+    for (const o of meshes(next)) { paint(o, room); await turn() }
     const clear = stuff('clear', { opacity: 0.3 }).clone(); clear.forceSinglePass = true
     return { also: { mix: stuff('card', painted), wood: grained(painted), moss: stuff('moss', { ao, color: '#8a9a5e' }), clear } }
   }
-  const { object: built, part, detail } = await pair(NAME, room, dress)
+  const { object: built, part, detail } = await pair(NAME, ctx, dress)
   const wood = new THREE.Group(), hinge = part('lid').position.clone(), move = lid(hinge)
   let red = null, above = null
   wood.add(plant(false))
@@ -74,20 +74,22 @@ export default async ({ room, calm }) => {
   function place() { for (const o of [part('lid'), roof, above]) if (o) move.put(o) }
   place()
 
-  /** What cannot be made out from outside the building: people, and a balloon. */
-  function settle() {
-    const stand = ([x, y, z, turn]) => [...at(x, y, z), turn]
-    above = new THREE.Group(); above.add(folk(ABOVE.map(p => { const [x, y, z, turn] = stand(p); return [x - hinge.x, y - hinge.y, z - hinge.z, turn] }), { h: tall, color: PAINT }))
-    red = balloon(at(CHILD[0], CHILD[1]), tall * SMALL)
+  /** What cannot be made out from outside the building: people, on the ground and on the roof, and a balloon. */
+  function guests() {
+    const stand = ([x, y, z, turn]) => [...at(x, y, z), turn], up = folk(ABOVE.map(p => { const [x, y, z, turn] = stand(p); return [x - hinge.x, y - hinge.y, z - hinge.z, turn] }), { h: tall, color: PAINT })
     const down = folk([...DOWN, CHILD].map(stand), { h: tall, color: PAINT }), n = DOWN.length, m = new THREE.Matrix4()
     down.getMatrixAt(n, m); down.setMatrixAt(n, m.scale(new THREE.Vector3().setScalar(SMALL))); down.setColorAt(n, c.set('#6b5646')) // the last one is the child
-    object.add(down, above, red.object)
+    return { down, up: new THREE.Group().add(up), red: balloon(at(CHILD[0], CHILD[1]), tall * SMALL) }
   }
 
   let greeted = false, hello = -1
   return {
     object, hit: [site, house, roof],
-    async detail() { await detail(); wood.clear(); wood.add(plant(true)); settle(); place() },
+    async detail() {
+      const { down, up, red: held } = guests(), green = plant(true)
+      await detail(() => new THREE.Group().add(green, down, up, held.object))
+      wood.clear(); wood.add(green); object.add(down, up, held.object); above = up; red = held; place()
+    },
     tap() { hello = -1; if (calm) { move.jump(!move.open); place() } else move.go(!move.open); return true },
     update(st) {
       if (st.focus < 0.02) { greeted = false; hello = -1; red?.jump(); if (move.closed) return false; move.jump(false); place(); return true }

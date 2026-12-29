@@ -1,17 +1,12 @@
 // Both characters share one print sheet. Coordinates follow each skinned vertex in its rest pose.
 // Load before placing the 10-unit character in the scene. Positive gaze x points to screen right.
 import * as T from 'three'
+import { picture } from '../../gl/picture.js'
+import { keeper } from '../../lib/keep.js'
 import url from './decals.webp?url'
-import { insist, keeper } from '../../lib/keep.js'
 const keep = keeper()
-function loadSheet() {
-  return keep('sheet', () => insist(() => new T.TextureLoader().loadAsync(url)).then(map => {
-    map.colorSpace = T.SRGBColorSpace
-    map.flipY = false
-    map.anisotropy = 4
-    return map
-  }))
-}
+/** The print sheet. Whoever loads a figure asks for it at the same time. */
+export const loadSheet = () => keep('sheet', () => picture(url, { flip: false, anisotropy: 4 }))
 
 const channels = ['blinkL', 'blinkR', 'browL', 'browR', 'smile', 'laugh']
 

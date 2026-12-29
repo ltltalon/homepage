@@ -1,7 +1,7 @@
 // One keychain, hanging in the air the way it hangs on a bag: it sways when the page moves, it can be held and flung.
 // Scrolling changes the leather, and the whole stage takes a tint of it. It turns round for that, and comes back with the other dog on.
 import * as THREE from 'three'
-import { calm, clamp, damp, shadows, shadowPlane, stand, sun } from './engine.js'
+import { calm, clamp, damp, shadows, shadowPlane, stand, sun, watch } from './engine.js'
 import { createChains } from './keys/chain.js'
 import { createCharm, LEATHERS, warmCharm } from './keys/charm.js'
 
@@ -11,12 +11,12 @@ export const warmKeychain = () => warmCharm(PETS)
 
 export const buildKeychain = () => async ({ env, stage }) => {
   const { scene, camera, need, aim } = stand(env, { fov: 22, w: 1.15, h: 2.16, power: 0.62 })
-  const light = sun(scene, { color: 0xfff3e2, power: 3, pos: [-1.7, 2.3, 2.9], area: 1.9, radius: 7, bias: -0.0002 })
+  const light = sun(scene, { color: 0xfff3e2, power: 3, pos: [-1.7, 2.3, 2.9], area: 1.9, radius: 7, bias: -0.0002 }), moved = watch(light, 0.003) // it always sways a little: half a pixel is soon enough for a soft shadow
   light.shadow.camera.far = 9; light.shadow.normalBias = 0.004; light.target.position.set(0, -0.95, 0); light.position.y -= 0.95
   const wall = shadowPlane(8, 0.17, 0x1a0800); wall.position.set(0, -0.9, -0.44); scene.add(wall)
 
   const charm = await createCharm(PETS); shadows(charm.object)
-  const hook = new THREE.Vector3(), chains = createChains([hook], { free: calm ? 0.2 : 1 }), turning = new THREE.Group()
+  const hook = new THREE.Vector3(), chains = await createChains([hook], { free: calm ? 0.2 : 1 }), turning = new THREE.Group()
   turning.add(charm.object); scene.add(turning)
 
   /* it turns by whole rounds; what changes, changes while its back is turned */
@@ -76,7 +76,8 @@ export const buildKeychain = () => async ({ env, stage }) => {
       // the page pulls it along; on the home page (work/stage.js) that is the screen it hangs on
       const move = top === null ? 0 : clamp(show ? show.pull * 0.6 : (st.p - top) / Math.max(dt, 0.004), -1.2, 1.2); top = st.p
       if (!calm && Math.abs(move) > 0.004) chains.wind(v.set(move * 9, Math.abs(move) * 2, 0).transformDirection(inside).multiplyScalar(Math.abs(move) * (show ? 15 : 9)), show ? Math.abs(move) * 3.2 : 2.2, dt)
-      if (chains.step(st.dt)) charm.follow(chains.links[0])
+      if (chains.step(st.dt)) { charm.follow(chains.links[0]); light.shadow.needsUpdate = true }
+      moved(turning.rotation.y, turning.position.y, leather)
 
       need.y = -0.935
       aim(st)

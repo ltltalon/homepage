@@ -1,7 +1,7 @@
 // In Water: two tall blocks, and between them a roof of eight waves in front of a flat one of shades, over two pools. Notes, sources and the script it is built with: models/hall/in-water.
 // Every column is a piston. A wave runs along them, and the roof, cut into its fields, rides on their heads; it ends up floating over the courtyard, or back in its place.
 import * as THREE from 'three'
-import { board, folk, pair, stuff, trees } from './shelf.js'
+import { board, folk, meshes, pair, stuff, trees } from './shelf.js'
 import { all, join } from './in-water-far.js'
 import { createRoof } from './in-water-roof.js'
 import { createPools } from './in-water-pools.js'
@@ -19,29 +19,29 @@ const PEOPLE = [
 ]
 
 /** From outside the building, all that stands still is one piece of card: what it is really made of is in the colours of its corners. */
-function fuse(next) {
+async function fuse(next, turn) {
   const card = stuff('card').color, parts = []
   next.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.material.name !== 'pool') parts.push(o) })
   for (const { geometry: g, material } of parts) {
     const k = stuff(material.name.split('.')[0]).color.clone(), had = g.attributes.color, a = all(g, [k.r / card.r, k.g / card.g, k.b / card.b])
     if (had) for (let i = 0; i < had.count; i++) a.setXYZ(i, a.getX(i) * had.getX(i), a.getY(i) * had.getY(i), a.getZ(i) * had.getZ(i))
-    g.setAttribute('color', a)
+    g.setAttribute('color', a); await turn()
   }
-  const one = new THREE.Mesh(join(parts.map(o => o.geometry), { position: 3, normal: 3, color: 3 }), parts.find(o => o.material.name === 'card').material)
+  const one = new THREE.Mesh(await join(parts.map(o => o.geometry), { position: 3, normal: 3, color: 3 }, turn), parts.find(o => o.material.name === 'card').material)
   parts[0].parent.add(one); parts.forEach(o => o.removeFromParent())
 }
 
-export default async ({ room, calm, renderer }) => {
-  const object = new THREE.Group(), roof = createRoof(), pools = createPools(renderer), lift = new Float32Array(9)
-  const { object: built, detail } = await pair('in-water', room, async (next, fine) => {
+export default async ctx => {
+  const { calm, renderer, turn, bring } = ctx, object = new THREE.Group(), roof = createRoof(), pools = createPools(renderer), lift = new Float32Array(9)
+  const { object: built, detail } = await pair('in-water', ctx, async (next, fine) => {
     const cards = fine ? await lit(lift) : {}
-    next.traverse(o => { if (o.isMesh) settle(o) })
-    roof.wear(next); pools.wear(next, fine)
-    if (!fine) fuse(next)
-    return { also: { ...cards, pool: pools.water, 'ink.line': stuff('ink'), 'card.line': stuff('card'), 'grey.line': stuff('grey') } }
+    for (const o of meshes(next)) { settle(o); await turn() }
+    const ride = roof.wear(next), mirror = pools.wear(next, fine)
+    if (!fine) await fuse(next, turn)
+    return { take() { ride(); mirror() }, also: { ...cards, pool: pools.water, 'ink.line': stuff('ink'), 'card.line': stuff('card'), 'grey.line': stuff('grey') } }
   })
   const plant = fine => trees(TREES.map(([u, e, h]) => { const p = at(u, e, 0); return [p.x, p.y, p.z, h * M] }), { color: GREYS, seed: 7, fine })
-  let wood = plant(false); pools.hang(roof.rods, 'metal', true)
+  let wood = plant(false); pools.hang(roof.rods, 'metal', true); await pools.ready(turn)
   const people = folk(PEOPLE.map(([u, e, h, turn]) => { const p = at(u, e, h); return [p.x, p.y, p.z, turn] }), { h: 1.75 * M })
   const hit = new THREE.Mesh(new THREE.BoxGeometry(30, 7.4, 18).translate(0, 3.7, 0)); hit.visible = false
   object.add(board(), built, roof.object, wood, people)
@@ -61,8 +61,8 @@ export default async ({ room, calm, renderer }) => {
   return {
     object, hit,
     async detail() {
-      small.forEach(o => { o.visible = true })
-      await detail(); object.remove(wood); object.add(wood = plant(true))
+      const next = await detail(async () => { for (const o of small) await bring(o); return plant(true) })
+      small.forEach(o => { o.visible = true }); object.remove(wood); object.add(wood = next)
     },
     tap(at, st) { roof.go(!roof.up, calm); return true },
     update(st) {

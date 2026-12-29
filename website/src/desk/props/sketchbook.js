@@ -1,7 +1,8 @@
 // A sketchbook, open on the desk, with the things around it drawn in ink: ten pages, two for each project. The drawings are made from the real models, see models/desk/props.
 // A touch turns a leaf. There are four of them, all real: each has a front and a back, bends on its way over and stays where it lands. After the last one they all run back.
 import * as THREE from 'three'
-import { insist, keeper } from '../../lib/keep.js'
+import { picture } from '../../gl/picture.js'
+import { keeper } from '../../lib/keep.js'
 import { brick, extent, feel, part, plate, puppet, sees, shaded, slab, smudge, spring, spun, ware, whole } from '../craft.js'
 
 const W = 1.27, D = 1.8, ROUND = 0.07, COVER = 0.03 // a page, how round its corners are, and the thickness of the cover
@@ -17,11 +18,9 @@ const slope = (side, s) => side.bend * Math.exp(-s / side.fall) - 0.022 * smooth
 const reach = z => { const over = Math.abs(z) - (D / 2 - ROUND); return over > 0 ? W - ROUND + Math.sqrt(Math.max(0, ROUND * ROUND - over * over)) : W }
 
 const keep = keeper()
-const drawings = () => keep('pages', async () => {
-  const t = await insist(() => new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}models/desk/pages.webp`))
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-  return t
-})
+const PAGES = 'models/desk/pages.webp', drawings = () => keep('pages', () => picture(PAGES))
+/** Paper that nobody has drawn on yet. */
+function blank() { const t = new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t }
 
 /** Four leaves and the two pages under them, as one mesh. A leaf is `turned` 0 on the right and 1 on the left. */
 function leaves(map) {
@@ -104,8 +103,8 @@ function pen() {
   ]
 }
 
-export default async ({ renderer, calm, place }) => {
-  const map = await drawings(), book = leaves(map), object = new THREE.Group(), LYING = [2.04, 0.054, 0.02], ALONG = -31
+export default async ({ renderer, calm, place, turn: pause, later }) => {
+  const book = leaves(blank()), object = new THREE.Group(), LYING = [2.04, 0.054, 0.02], ALONG = -31
   const cover = [part(slab(plate(W * 2 + 0.1, D + 0.08, 0.09), COVER, { bevel: 0.009, curve: 5 }), { color: 0x1a1b1f, rough: 0.72, of: 'cloth', grain: 2.4 }), part(brick(0.13, 0.014, D + 0.075, 0.005), { color: 0x101114, rough: 0.7, at: [0, COVER + 0.002, 0] })]
   const paper = [block(RIGHT, 1), block(LEFT, -1)], mark = part(ribbon([[0.01, 0.05, 0.8], [0.012, 0.055, 0.93], [0.03, 0.018, 1.04], [0.07, 0.01, 1.16], [0.09, 0.012, 1.3]], 0.075), { color: 0x0b3de0, rough: 0.95 })
   const tool = pen().map(g => g.rotateY(THREE.MathUtils.degToRad(ALONG)).translate(...LYING))
@@ -114,6 +113,7 @@ export default async ({ renderer, calm, place }) => {
   const doll = puppet({ book: { geo: whole(still) }, pen: { geo: whole(tool), at: LYING } }, ware())
   const under = smudge(0.17, { long: 1.24, dark: 0.55 }), aim = THREE.MathUtils.degToRad(ALONG); under.position.set(LYING[0], 0.003, LYING[2]); under.rotation.y = aim
   object.add(doll.mesh, book.mesh, under); book.show()
+  later([PAGES], async () => { const map = await drawings(); renderer.initTexture(map); await pause(); book.mesh.material.map.dispose(); book.mesh.material.map = map })
 
   /* ---------- turning ---------- */
   const go = book.list.map(() => ({ hand: spring(2.1, 1), leaf: spring(1.9, 1), wait: 0, to: 0 })), breeze = spring(1.6, 0.3); let open = 0, moving = false

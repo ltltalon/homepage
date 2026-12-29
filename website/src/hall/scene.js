@@ -1,7 +1,8 @@
 // The exhibition as one scene: the building, the boards on the wall of every room, a model on a stand in front of them, and the robot that leads the way.
-// The rooms are filled one after the other, in the order of the visit.
+// The rooms are filled one after the other: first the one the visitor is in front of, then those next to it.
 import * as THREE from 'three'
-import { calm, clamp, compile, damp, model, turntable } from '../gl/engine.js'
+import { calm, clamp, damp, model, turntable } from '../gl/engine.js'
+import { breath, bring, clear, dash, next, rehearse, slot, swift, turns } from '../gl/turns.js'
 import { back, insist, later } from '../lib/keep.js'
 import { buildBoards } from './boards.js'
 import { buildBuilding } from './building.js'
@@ -10,6 +11,7 @@ import { createHost } from './host.js'
 import { lights } from './light.js'
 import { ROOMS, STOPS, TRACK } from './layout.js'
 import { buildPeople } from './people.js'
+import { stock } from './models/shelf.js'
 import { createRobot } from './way.js'
 import { buildStand } from './stand.js'
 
@@ -27,95 +29,94 @@ const MODELS = {
 /*
  * A model is a module whose default export is `async ctx => ({ object, ... })`.
  *
- * ctx:  { renderer, env, kit, model, calm, room, go(stopId), open(projectId) }
+ * ctx:  { renderer, kit, model, calm, room, go(stopId), open(projectId), turn(), bring(object) }
+ *       turn: to be waited for between two steps of longer work, or the page would stand still for all of it: gl/turns.js
+ *       bring: takes something that is not shown yet over to the graphics card, bit by bit. Whatever `detail` makes goes through it first, or its first picture would stop the page
  * back: object        what to show. Its origin is the middle of the stand's top, its front looks towards +z; no larger than STAND.model
  *       hit           what the pointer can touch, if that is simpler than `object`: one Object3D or a list. Needed above 20,000 triangles
  *       update(st)    every frame while the camera is less than 1.3 stops away. Return true when something that casts a shadow has moved
  *       tap(hit, st)  a click on it while the camera stands in front of it. Return true if it was used; otherwise the project opens
- *       detail()      called once, when the camera stands still one stop away: load the finer version here. From outside the building the first one is shown again
+ *       detail()      called once, when the camera stands still one stop away: load the finer version here, and show it when all of it is ready. From outside the building the first one is shown again
  *
  * Dragging turns the stand with the model on it; that is done here.
  * st:   { t, dt, u, focus, near, seen, held, over, pointer, drag, w, h, portrait, camera }
  *       focus: 0–1, how far the camera is at this room · near: less than 1.3 stops away · seen: in the picture · over: the pointer is on the model
  */
 
-/** `page`: { go(stopId), open(projectId), onHover(room, any), card(stopId), missing(room, on), diving, only? } */
-export const buildHall = page => async ({ renderer, env, lull }) => {
+/** `page`: { at(), go(stopId), open(projectId), onHover(room, any), card(stopId), missing(room, on), diving, away, only? } */
+export const buildHall = page => async ({ renderer, stage, moving, lull, dim }) => {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 1, 900)
-  const kit = lights(scene, env, renderer), warm = async o => { await lull(); await compile(renderer, o, camera, scene) }
-  const ctx = { renderer, env, kit, model, calm, go: page.go, open: page.open }
-  const building = await buildBuilding(ctx), robot = await createRobot(ctx), people = await buildPeople(ctx), host = createHost(ctx, robot)
-  scene.add(building.object, robot.object, people.object, host.object)
-  kit.at(ROOMS[0])
+  let shown = -1e9, busy = true // when the exhibition was last on the screen, and whether something is still on its way
 
   /* ---------- getting ready ---------- */
 
-  // Whatever comes in is drawn once, small and out of sight: what a stage shows is a copy of the canvas this happens on. That brings its buffers, its pictures and the programs for its shadow over to the card, one piece after the other.
-  // Left to the first real picture they would all go at once, in the middle of the flight, and the page would stand still.
-  const pieces = new Set([building.object, robot.object, people.object, host.object]), afar = new THREE.PerspectiveCamera(30, 2, 1, 2000), whole = new THREE.Vector4()
-  let shown = -1e9 // when the exhibition was last on the screen
-  afar.position.set(0, 20, 900)
-  async function rehearse(o, always = false) {
-    pieces.add(o); await lull()
-    if (!always && performance.now() - shown < 300) return // it is on the screen, and is drawn anyway
-    const others = [...pieces].filter(p => p !== o && p.visible)
-    for (const p of others) p.visible = false
-    kit.touch(); renderer.getViewport(whole); renderer.setViewport(0, 0, 4, 4); renderer.render(scene, afar); renderer.setViewport(whole); kit.touch()
-    for (const p of others) p.visible = true
-    await new Promise(done => setTimeout(done))
+  // Everything is made in small steps: one right after the other while the visitor waits in front of the blue page, and else one in every picture.
+  // While the page moves nothing is made, unless the visitor is here already and there are still empty rooms: then the steps are only smaller.
+  const seen = () => performance.now() - shown < 300, empty = () => rooms.some(r => !r.is), hasty = () => seen() && moving() && empty(), wanted = () => !page.away && (!seen() || empty())
+  const pick = (hurry, slow, free) => () => (hasty() ? hurry() : page.away || seen() ? slow() : free()), rested = async () => { do await clear(); while (moving() && !wanted()) }
+  const turn = pick(turns(4), turns(8, rested), turns(16, breath))
+  /** How far the visitor is from a room, in stops, and from the building itself; whoever is somewhere else on the page is far from all of it. */
+  const far = r => () => (page.away ? 20 : 0) + (r ? Math.abs(r.n + 1 - page.at()) : -1)
+  /** Before anything that is drawn for the first time. The building takes no rest at all as long as somebody waits for it in front of the blue page, and that stands still. */
+  const rest = r => async () => { if (swift()) return turn(); if (!r && shown < 0 && !page.away && !moving()) return dash(renderer); while (moving() && !wanted()) await next(); return slot(far(r)) }
+  /** Takes `o`, which is somewhere in the scene, over to the graphics card, one part after the other. Left to the first real picture everything would go at once, in the middle of the flight, and the page would stand still. `r`: the room it is in. */
+  async function carry(o, r) {
+    const parts = []; o.traverse(x => { if (x.material && (x.visible || x === o)) parts.push(x) }) // what is only there for the pointer is never drawn
+    await lull(); await bring(renderer, o, camera, scene, turn); await lull()
+    for (const x of parts) { await rehearse(renderer, scene, x, kit.touch, rest(r)); await turn() }
+    dim(scene) // that made the shadow maps again, and perhaps nobody is looking
   }
+  /** Something new comes in, and is seen when all of it is there. */
+  async function enter(o, parent, r) { o.visible = false; parent.add(o); await carry(o, r); o.visible = true; kit.touch() }
+
+  const kit = await lights(scene, renderer, turn), ctx = { renderer, kit, model, calm, go: page.go, open: page.open, turn, enter, first: { ...stage.state, card: page.card } } // `first`: the window for which what hangs and stands in the rooms is laid out at first
+  await turn(); const building = await buildBuilding(ctx)
+  await turn(); const robot = await createRobot(ctx)
+  await turn(); const people = await buildPeople(ctx), host = createHost(ctx, robot, enter)
+  scene.add(building.object, robot.object, people.object, host.object)
+  kit.at(ROOMS[0]); await turn()
 
   /* ---------- the rooms ---------- */
 
   const rooms = ROOMS.map((r, n) => {
     const { slot, turning, top } = buildStand(r), floor = new THREE.Mesh(new THREE.BoxGeometry(64, 42, 50), new THREE.MeshBasicMaterial())
     floor.position.set(r.at[0], r.at[1] + 21, 0); floor.updateMatrixWorld(); floor.userData.room = n // never drawn: only for the pointer, from outside
-    scene.add(slot); pieces.add(slot)
+    scene.add(slot)
     return { ...r, slot, turning, top, box: floor, stop: n + 1, table: turntable({ home: true, maxPitch: 0 }), is: null, detailed: false, bounds: new THREE.Sphere(new THREE.Vector3(...slot.position).setY(r.at[1] + 16), 24) }
   })
   /** A model as it is now, sharing all its shapes and materials. One that cannot be copied is always shown itself. */
   const copy = o => { try { return o.clone() } catch { return null } }
-  const build = r => insist(MODELS[r.id]).then(m => m.default({ ...ctx, room: r }))
+  /** What a model hands to `bring` waits on its stand meanwhile, unseen. */
+  const own = r => async o => { const alone = !o.parent, was = o.visible; o.visible = false; if (alone) r.top.add(o); await carry(o, r); if (alone) r.top.remove(o); o.visible = was }
+  const build = r => insist(MODELS[r.id]).then(m => m.default({ ...ctx, room: r, bring: own(r) }))
   /** The model goes on its stand. */
   async function put(r, is) {
-    await warm(is.object)
-    r.own = new THREE.Group().add(is.object); r.plain = copy(is.object); r.top.add(r.own)
+    r.own = new THREE.Group().add(is.object); r.plain = copy(is.object)
     if (r.plain) { r.plain.visible = false; r.top.add(r.plain) }
+    await enter(r.own, r.top, r)
     r.hits = [is.hit ?? is.object].flat()
     for (const h of r.hits) { if (!h.parent) r.top.add(h); h.traverse(o => { o.userData.room = r.n }) }
-    r.is = is; await rehearse(r.slot); kit.touch()
+    r.is = is
   }
   const fill = async r => {
     if (page.only && !page.only.includes(r.id)) return
-    const [boards, is] = await Promise.all([buildBoards(r), build(r).catch(err => { console.error('[hall]', r.id, err) })])
-    await warm(boards.object); scene.add(boards.object); await rehearse(boards.object)
+    const is = await build(r).catch(err => { console.error('[hall]', r.id, err) })
     if (is) return put(r, is)
     page.missing?.(r, true) // the stand is empty: the card says why, and goes on hoping
     later(() => build(r)).then(async is => { if (is) { await put(r, is); page.missing?.(r, false) } })
   }
-  /**
-   * The finer version of a model comes. To build it and to draw it for the first time takes a tenth of a second and more, and in the middle of a flight the page would stand still for as long as that.
-   * So it waits for a moment when the camera stands still, and until then the plain one is shown. For a visitor who stands in front of it already, it simply takes over.
-   */
+  /** The finer version of a model comes. In the middle of a flight one would see the change, so until the camera stands still the plain one is shown. */
   async function refine(r) {
     r.detailed = true
     if (!r.is.detail) return
     await r.is.detail()
-    if (r.plain && (pace > 0.02 || Math.abs(u - r.stop) > 0.5)) {
-      r.waits = true
-      await warm(r.own)
-      while (pace > 0.02 && performance.now() - shown < 300) await new Promise(requestAnimationFrame)
-      r.own.visible = true; r.plain.visible = false
-      await rehearse(r.slot, true)
-      r.waits = false
-    }
+    if (r.plain && pace > 0.02) { r.waits = true; while (pace > 0.02 && performance.now() - shown < 300) await new Promise(requestAnimationFrame); r.waits = false }
     kit.touch()
   }
-  await warm(scene)
-  for (const o of [building.object, robot.object, people.object, host.object]) await rehearse(o)
-  // Two at a time, so that the page stays free for whoever is still looking round the room at the top.
-  const queue = [...rooms], worker = async () => { while (queue.length) await fill(queue.shift()) }
-  const full = Promise.all([worker(), worker()]).then(() => rehearse(host.object)) // he comes in when he has loaded, and that takes about as long as the rooms
+  await carry(scene); await stock(turn)
+  // What hangs on the walls comes by itself, and the models two at a time, so that the page stays free for whoever is still looking round the room at the top. First the one the visitor is in front of, then those next to it.
+  const queue = [...rooms], nearest = () => queue.reduce((a, b) => (far(b)() < far(a)() ? b : a)), worker = async () => { while (queue.length) await fill(...queue.splice(queue.indexOf(nearest()), 1)) }
+  const full = Promise.all([buildBoards().then(boards => enter(boards, scene)), worker(), worker(), host.ready]).then(() => { busy = false })
 
   /* ---------- pointer ---------- */
 
@@ -185,7 +186,8 @@ export const buildHall = page => async ({ renderer, env, lull }) => {
   }
 
   return {
-    scene, camera, rooms, kit, robot, full, update,
+    scene, camera, rooms, kit, robot, full, update, brought: true,
+    get busy() { return busy },
     resize(st) { kit.touch(); setTimeout(practise, 0, st) },
     press() { held = here() },
     release() { held = null },

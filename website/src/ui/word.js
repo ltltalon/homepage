@@ -3,8 +3,7 @@
 import bearings from './bearings.json'
 
 const cache = new Map()
-const probe = document.createElement('span')
-probe.className = 'probe'; probe.lang = 'en'
+let probe = null // made when it is needed: opening/early.js also runs where there is no page
 
 // Letter-spacing in em. Added by hand rather than measured: with letter-spacing set, Safari draws kerned text but measures it unkerned.
 const TRACK = 0.008
@@ -14,6 +13,7 @@ const AXIS = [25, 40, 55, 70, 85, 100, 115, 130, 151]
 function widths(text, wght) {
   const key = wght + text
   if (!cache.has(key)) {
+    probe ??= Object.assign(document.createElement('span'), { className: 'probe', lang: 'en' })
     if (!probe.isConnected) document.body.append(probe)
     probe.style.fontWeight = wght
     cache.set(key, AXIS.map(w => {

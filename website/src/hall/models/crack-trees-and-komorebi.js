@@ -9,24 +9,23 @@ import plan from './crack-trees-and-komorebi-plan.json'
 
 const TONES = ['#7f9152', '#6b7e44', '#96a05a', '#5f7340', '#879a57', '#74884a'], TURNED = { 6: '#d0a046', 11: '#b9a04e', 17: '#c9973f', 26: '#c4a24c' } // early autumn: the tree in the well has turned, and a few in the wood
 
-export default async ({ room, calm, renderer }) => {
-  const object = new THREE.Group(), pieces = createPieces(), light = createLight(renderer, pieces)
-  const { object: built, detail } = await pair('crack-trees-and-komorebi', room, async (next, fine) => {
-    const also = await light.also(room, fine); light.wear(pieces.wear(next, fine ? null : name => light.tone(name, room)))
-    return { also }
+export default async ctx => {
+  const { room, calm, renderer, turn, bring } = ctx, object = new THREE.Group(), pieces = createPieces(), light = await createLight(renderer, pieces, turn)
+  const { object: built, detail } = await pair('crack-trees-and-komorebi', ctx, async (next, fine) => {
+    const also = await light.also(room, fine)
+    return { also, take: light.wear(await pieces.wear(next, fine ? null : name => light.tone(name, room), turn)) }
   })
 
   /* ---------- trees, and the wind in them ---------- */
 
   const breeze = new Float32Array(plan.trees.length), sway = i => { const w = light.wind[i], p = i * 1.7; return [w * (0.02 + 0.022 * Math.sin(t * 1.5 + p)), w * 0.02 * Math.cos(t * 1.2 + p * 1.3)] }
-  let t = 0, wood = null, riding = []
+  let t = 0
   function plant(fine) {
-    if (wood) { object.remove(wood); riding.forEach(pieces.forget) }
-    wood = trees(plan.trees.map(([x, y, z, h]) => [x, y, z, h]), { color: TONES, seed: 5, fine }); object.add(wood)
-    for (const [i, c] of Object.entries(TURNED)) { const mesh = wood.children[i % 3]; mesh.setColorAt(Math.floor(i / 3), new THREE.Color(c)); mesh.instanceColor.needsUpdate = true }
-    riding = wood.children.map((mesh, k) => pieces.ride(mesh, plan.trees.filter((_, i) => i % 3 === k).map(p => p[4]), j => sway(j * 3 + k)))
+    const all = trees(plan.trees.map(([x, y, z, h]) => [x, y, z, h]), { color: TONES, seed: 5, fine })
+    for (const [i, c] of Object.entries(TURNED)) { const mesh = all.children[i % 3]; mesh.setColorAt(Math.floor(i / 3), new THREE.Color(c)); mesh.instanceColor.needsUpdate = true }
+    return { all, riding: all.children.map((mesh, k) => pieces.ride(mesh, plan.trees.filter((_, i) => i % 3 === k).map(p => p[4]), j => sway(j * 3 + k))) }
   }
-  plant(false)
+  let wood = plant(false); object.add(wood.all)
   const people = folk(plan.people.map(p => p.slice(0, 4)), { h: 1.75 * plan.M }); pieces.ride(people, plan.people.map(p => p[4]))
   const hit = new THREE.Mesh(new THREE.BoxGeometry(30, 8.2, 18).translate(0, 4.1, 0)); hit.visible = false
   const pins = pieces.pins(stuff('metal')), small = [people, pins, light.haze] // cannot be seen from outside: the scene takes a copy of the model as it is now, and shows that there
@@ -42,12 +41,14 @@ export default async ({ room, calm, renderer }) => {
   }
 
   let greeted = false
-  light.step(object, true, true, 0)
+  await light.ready(); light.step(object, true, true, 0)
   return {
     object, hit,
     async detail() {
-      small.forEach(o => { o.visible = true })
-      await detail(); plant(true); light.step(object, true, false, 0)
+      let next
+      await detail(async () => { for (const o of small) await bring(o); next = plant(true); return next.all })
+      small.forEach(o => { o.visible = true }); object.remove(wood.all); wood.riding.forEach(pieces.forget); object.add(next.all); wood = next
+      light.step(object, true, false, 0)
     },
     tap() { pieces.go(!pieces.up, calm); if (!calm) breeze.fill(1.6); return true },
     update(st) {

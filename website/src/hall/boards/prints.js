@@ -1,7 +1,8 @@
 // The pictures on the boards. From afar they all come out of one small file. When the camera is about to arrive in a room its own are loaded, just as large as they will be on the screen, and they are let go again two rooms on.
 import * as THREE from 'three'
 import SIZE from '../../img.json' with { type: 'json' }
-import { insist, file } from '../../lib/keep.js'
+import { picture } from '../../gl/picture.js'
+import { file } from '../../lib/keep.js'
 import ATLAS from './atlas.json' with { type: 'json' }
 
 /** Corners of a picture in the small file, from its upper left one: [u0, v0, u1, v1], v down. */
@@ -16,7 +17,7 @@ export const print = (map, paint) => (paint
   ? new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
   : new THREE.MeshStandardMaterial({ map, roughness: 0.82 }))
 
-export const smallOnes = async () => dress(await insist(() => new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}models/hall/boards.webp`)))
+export const smallOnes = () => picture('models/hall/boards.webp', { flip: false })
 
 /** A picture `wide` px wide, no larger than it is. */
 export async function large(p, wide) {

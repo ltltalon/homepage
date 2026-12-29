@@ -1,6 +1,7 @@
 // The desk's part of the home page, as behaviour: which card is up, what the pointer is on, when to open a project, and whether it is day or night.
 import { get } from '../content/index.js'
 import { calm } from '../gl/engine.js'
+import { createOpening } from '../opening/index.js'
 import { createInk } from '../ui/ink.js'
 import { createTag } from '../ui/tag.js'
 import { setWord } from '../ui/word.js'
@@ -37,9 +38,10 @@ export function createDesk(site) {
     },
   }
   const room = createRoom(page)
-  const stage = engine?.add({ section, canvas: section.querySelector('.gl'), build: room.top })
+  const stage = engine?.add({ section, canvas: section.querySelector('.gl'), build: room.top, lit: true })
+  const opening = page.opening = createOpening(stage)
   if (!engine) section.dataset.solid = '' // a page of text passes under the bar, not through it
-  if (end) engine?.add({ section: end, canvas: end.querySelector('.gl'), build: room.end })
+  if (end) engine?.add({ section: end, canvas: end.querySelector('.gl'), build: room.end, lit: true })
 
   let top = 0, foot = 0, vh = 1, u = -1, fast = false, gone = false, late = false, dim = false
   button.addEventListener('click', e => { hours.press(); if (e.detail) button.blur() }) // the mouse gives the keys back to the page
@@ -61,6 +63,7 @@ export function createDesk(site) {
       section.style.setProperty('--foot', sizes.intro[0] + 'px'); section.style.setProperty('--hero', hero.offsetTop + 'px')
       sizes.desk = size.low ? [all.offsetWidth + size.gut] : [0, all.offsetTop + all.offsetHeight]
       all.classList.toggle('on-blue', !size.low && slim(size.vw, vh))
+      opening?.measure()
     },
     stops() {
       if (engine) return STOPS.map((s, i) => ({ id: s.id, y: top + TRACK.at[i] * vh, time: s.time })).filter((s, i) => !STOPS[i].pass)
@@ -73,6 +76,7 @@ export function createDesk(site) {
       const at = TRACK.read((y - top) / (TRACK.total * vh)).u, now = calm ? Math.round(at) : at, step = Math.abs(now - u), was = fast, left = gone
       fast = step < 1 && step / Math.max(dt, 0.004) > 1.7 // on the way to somewhere further off: no card comes up for what it only passes
       gone = y > top + (TRACK.total + 0.06) * vh // the room scrolls away; its last card would run into the bar
+      opening?.at(now, gone)
       const going = hours.going; hours.step(dt)
       if (hours.night !== late) { late = hours.night; button.setAttribute('aria-pressed', late); ink.again() }
       paper.frame(y < foot - 1)

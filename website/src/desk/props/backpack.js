@@ -40,19 +40,26 @@ function weave() {
   return t
 }
 
-export default async ({ renderer }) => {
-  const [sack, small] = (await Promise.all([model('keychain-bag-far'), model('keychain-far')])).map(g => g.scene)
-  sack.updateMatrixWorld(true); small.updateMatrixWorld(true)
+export default async ({ turn, bring, later }) => {
+  const sack = (await model('keychain-bag-far')).scene; sack.updateMatrixWorld(true)
   const mesh = o => { let m; o.traverse(c => { if (c.isMesh) m ??= c }); return m }
   const hooks = [0, 1].map(i => sack.getObjectByName('hang-' + i).position.clone()), wall = reach(mesh(sack.getObjectByName('front')), sack)
-  const chains = createChains(hooks, { wall, free: calm ? 0.2 : 1 })
+  const chains = await createChains(hooks, { wall, free: calm ? 0.2 : 1, turn })
 
-  /* from the chair: everything in one draw. It also throws the shadow of the fine version. */
-  const parts = [unpack(mesh(sack.getObjectByName('bag')), sack), ...PETS.flatMap(([pet]) => NAMES.map(n => { const node = small.getObjectByName(`${pet}-${n}`); return unpack(mesh(node), node) }))]
+  /* from the chair: the bag, and later the keychains, all of them in one draw. They also throw the shadow of the fine version. */
   const skin = coated(), ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
-  const far = new THREE.BatchedMesh(parts.length, parts.reduce((s, g) => s + g.attributes.position.count, 0), parts.reduce((s, g) => s + g.index.count, 0), skin)
-  parts.forEach(g => far.addInstance(far.addGeometry(g))); far.sortObjects = false; far.castShadow = far.receiveShadow = true; far.frustumCulled = false
-  const object = new THREE.Group(); object.add(far)
+  const plain = new THREE.Mesh(unpack(mesh(sack.getObjectByName('bag')), sack), skin); plain.castShadow = plain.receiveShadow = true
+  const object = new THREE.Group(); object.add(plain)
+  let hung = null
+  later(['models/keychain-far.glb'], async () => {
+    const small = (await model('keychain-far')).scene; small.updateMatrixWorld(true)
+    const parts = PETS.flatMap(([pet]) => NAMES.map(n => { const node = small.getObjectByName(`${pet}-${n}`); return unpack(mesh(node), node) }))
+    const all = new THREE.BatchedMesh(parts.length, parts.reduce((s, g) => s + g.attributes.position.count, 0), parts.reduce((s, g) => s + g.index.count, 0), skin)
+    parts.forEach(g => all.addInstance(all.addGeometry(g))); all.sortObjects = false; all.castShadow = all.receiveShadow = true; all.frustumCulled = false; all.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.8, 0), 4)
+    await turn(); all.visible = false; object.add(all)
+    for (const m of [ghost, skin]) { all.material = m; await bring(all) }
+    hung = all; follow(); all.visible = true
+  })
 
   /* close up */
   let near = null
@@ -63,7 +70,7 @@ export default async ({ renderer }) => {
     mesh(body.getObjectByName('cloth')).material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap, normalScale: new THREE.Vector2(0.5, 0.5) })
     mesh(body.getObjectByName('hard')).material = skin
     all.add(body, ...charms.map(c => c.object)); all.traverse(o => { if (o.isMesh) o.receiveShadow = true })
-    near = { all, body, charms }; all.visible = false; object.add(all); follow()
+    all.visible = false; object.add(all); await bring(all); near = { all, body, charms }; follow()
   }
 
   /* what the pointer can touch */
@@ -73,7 +80,7 @@ export default async ({ renderer }) => {
   const m4 = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), tilt = new THREE.Quaternion(), euler = new THREE.Euler()
   function follow() {
     chains.links.forEach((links, i) => {
-      links.forEach((B, j) => far.setMatrixAt(1 + i * 3 + j, m4.compose(B.at, B.q, one)))
+      if (hung) links.forEach((B, j) => hung.setMatrixAt(i * 3 + j, m4.compose(B.at, B.q, one)))
       tags[i].position.set(0, -0.44, 0.05).applyQuaternion(links[2].q).add(links[2].at); tags[i].quaternion.copy(links[2].q)
       near?.charms[i].follow(links)
     })
@@ -87,7 +94,7 @@ export default async ({ renderer }) => {
     if (Math.abs(lean.x - tx) + Math.abs(lean.z - tz) + Math.abs(lean.vx) + Math.abs(lean.vz) < 0.0004) return false
     for (let n = 0; n < 4; n++) { const h = Math.min(dt, 1 / 30) / 4; lean.vx += ((tx - lean.x) * 210 - lean.vx * 13) * h; lean.vz += ((tz - lean.z) * 210 - lean.vz * 13) * h; lean.x += lean.vx * h; lean.z += lean.vz * h }
     tilt.setFromEuler(euler.set(lean.x, 0, lean.z)); hooks.forEach((h, i) => h.copy(still[i]).applyQuaternion(tilt)); chains.wake()
-    far.setMatrixAt(0, m4.makeRotationFromQuaternion(tilt)); near?.body.quaternion.copy(tilt)
+    plain.quaternion.copy(tilt); near?.body.quaternion.copy(tilt)
     return true
   }
 
@@ -112,7 +119,7 @@ export default async ({ renderer }) => {
     update(st) {
       const close = !!near && st.focus > 0.02, { dt, camera, pointer } = st
       if (near) near.all.visible = close
-      far.material = close ? ghost : skin
+      plain.material = close ? ghost : skin; if (hung) hung.material = plain.material
       if (chains.held && (!st.seen || st.focus < 0.7)) chains.drop() // the page has moved on
       if (!st.seen) { seen = false; return false }
       inside.copy(object.matrixWorld).invert()

@@ -3,6 +3,7 @@
 // A place is { pos, look, fov, sx, sy }: `sx`, `sy` shift the picture on the screen, in px.
 import * as THREE from 'three'
 import { ease, lerp } from './engine.js'
+import { fit } from './fit.js'
 
 export const rad = THREE.MathUtils.degToRad
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -11,21 +12,10 @@ export const UP = V(0, 1, 0)
 /** The point `d` away from `look`, to the side by `az` and up by `el`. */
 export const away = (look, az, el, d) => V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(d).add(look)
 
-const p4 = new THREE.PerspectiveCamera(), v = V()
-/** Step back until all the `corners` fit `box`, a part of the screen in px, and shift the picture so that they sit there: standing on its lower edge if it is `low`, else hanging from its upper one. */
-export function within(box, stop, st, corners) {
-  const look = V(...stop.look), az = rad(stop.az), el = rad(stop.el), t = Math.tan(rad(stop.fov / 2))
-  let d = stop.from ?? 90, x0, x1, y0, y1
-  for (let n = 0; n < 4; n++) {
-    p4.position.copy(away(look, az, el, d)); p4.lookAt(look); p4.updateMatrixWorld(); x0 = y0 = 1e9; x1 = y1 = -1e9
-    for (const c of corners) {
-      v.copy(c).applyMatrix4(p4.matrixWorldInverse); const k = st.h / 2 / t / -v.z, x = v.x * k, y = -v.y * k
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
-    }
-    if (n < 3) d *= Math.max((x1 - x0) / (box.x1 - box.x0), (y1 - y0) / (box.y1 - box.y0))
-  }
-  return { d, look, pos: away(look, az, el, d), fov: stop.fov, sx: (box.x0 + box.x1 - st.w) / 2 - (x0 + x1) / 2, sy: (box.low ? box.y1 - y1 : box.y0 - y0) - st.h / 2 }
-}
+/** A `stop` as a place, seen from `d` away and shifted by `sx` and `sy`. */
+export const placed = (stop, { d, sx, sy }) => { const look = V(...stop.look); return { d, look, pos: away(look, rad(stop.az), rad(stop.el), d), fov: stop.fov, sx, sy } }
+/** The place from which all the `corners` fit `box`: fit.js. */
+export const within = (box, stop, st, corners) => placed(stop, fit(box, stop, st, corners))
 
 /** The parts of the screen a thing can have: beside a card that stands at the lower left, or above it. `card`: its width and height with the margins, in px. */
 export const besides = ([cw, ch], st, top = 62) => [{ x0: cw + 24, x1: st.w - 34, y0: top, y1: st.h - 30 }, { x0: 20, x1: st.w - 20, y0: top, y1: st.h - ch - 14 }]

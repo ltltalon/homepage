@@ -28,14 +28,15 @@ function tone(a, b, d) {
   const u = b.map((v, i) => v - a[i]), v = d.map((w, i) => w - a[i]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n), k = Math.abs(n[0] * LAMP[0] + n[1] * LAMP[1] + n[2] * LAMP[2]) / l
   return mix(SHADY, BRIGHT, Math.min(1, Math.max(0, (k - 0.52) / 0.46)))
 }
-/** The folded roofs. `glass` is one mesh of acrylic, `frame` the bars and fins that hold it. */
-export function roofs(fine) {
+/** The folded roofs. `glass` is one mesh of acrylic, `frame` the bars and fins that hold it. `turn`: see gl/turns.js. */
+export async function roofs(fine, turn) {
   const glass = sheet(), s = sheet(), up = ([x, z, y]) => [x, y, z]; s.light = () => spot(0.96, 0.96)
-  SHEETS.forEach((q, n) => {
+  for (const q of SHEETS) {
     for (let i = 1; i < q.length - 1; i++) { const t = [q[0], q[i], q[i + 1]]; glass.tri(t.map(up), tone(up(q[0]), up(q[1]), up(q[2]))); if (fine) grid(s, t, q) }
     q.forEach((b, i) => beam(s, up(q.at(i - 1)), up(b), fine ? 0.045 : 0.07, 0.03, FRAME))
-  })
-  HALLS.forEach((h, n) => walls(h, (at, l, a, b, i) => {
+    await turn()
+  }
+  for (const [n, h] of HALLS.entries()) { walls(h, (at, l, a, b, i) => {
     const top = u => a[2] + (b[2] - a[2]) * u / l, low = Y.ground + 0.03
     glass.quad([at(0, low), at(l, low), at(l, b[2]), at(0, a[2])], WALL)
     if (!fine) return
@@ -48,7 +49,7 @@ export function roofs(fine) {
       const f = front ? (k / m) ** 1.55 : k / m, u = 0.015 + (l - 0.03) * ((n + i) % 2 ? 1 - f : f), w = front ? 0.0125 : 0.008, d = front ? 0.03 : 0.012, y = top(u) - 0.02, c = front ? WOOD : LINE
       s.quad([at(u - w, low, d), at(u + w, low, d), at(u + w, y, d), at(u - w, y, d)], c).quad([at(u + w, low, d), at(u + w, low, 0), at(u + w, y, 0), at(u + w, y, d)], c).quad([at(u - w, low, 0), at(u - w, low, d), at(u - w, y, d), at(u - w, y, 0)], c)
     }
-  }))
+  }); await turn() }
   GLASS.forEach(t => {
     const top = t.map(up); for (let i = 1; i < t.length - 1; i++) glass.tri([top[0], top[i], top[i + 1]], BRIGHT)
     walls(t, (at, l, a, b) => { const y = Y.ground + 0.2; glass.quad([at(0, y), at(l, y), at(l, b[2]), at(0, a[2])], WALL); beam(s, up(a), up(b), 0.03, 0.025, FRAME); s.bar(b[0], b[1], 0.022, 0.022, y, b[2], FRAME) })
@@ -72,9 +73,9 @@ function grid(s, t, q) {
 }
 
 /** Windows: tall and narrow ones, never quite above each other, in the timber houses; bands and grids in the rest. */
-export function windows() {
+export async function windows(turn) {
   const s = sheet(), r = dice(41); s.light = () => spot(0.94, 0.94)
-  HOUSES.forEach((h, n) => walls(h, (at, l, a, b, i) => {
+  for (const [n, h] of HOUSES.entries()) { walls(h, (at, l, a, b, i) => {
     const top = u => a[2] + (b[2] - a[2]) * u / l - 0.07, low = Y.ground + 0.03, open = i === [2, 1, 1, 0, 3, 3, 2, 2][n], k = Math.max(1, Math.round((l - 0.1) / (open ? 0.15 : 0.2))), w = (l - 0.1) / k
     for (let j = 0; j < k; j++) pane(s, at, 0.05 + w * (j + 0.5), w - 0.035, low + 0.01, low + 0.16, PANE) // the ground floor is glass between posts
     for (let y = low + 0.215; ; y += 0.185) {
@@ -86,13 +87,13 @@ export function windows() {
       }
       if (!any) break
     }
-  }))
-  BLOCKS.forEach(([o, y0, y1, n], k) => walls(o, (at, l) => {
+  }); await turn() }
+  for (const [k, [o, y0, y1, n]] of BLOCKS.entries()) { walls(o, (at, l) => {
     const h = (y1 - y0) / n
     if (l < 0.12) return
     if (k < 2) for (let f = 0; f < n; f++) pane(s, at, l / 2, l - 0.05, y0 + h * f + h * 0.3, y0 + h * f + h * 0.86, DIM) //                      offices: bands
     else if (k < BLOCKS.length - 2) { const m = Math.max(1, Math.round(l / 0.13)); for (let f = 0; f < n; f++) for (let j = 0; j < m; j++) pane(s, at, l * (j + 0.5) / m, 0.05, y0 + 0.03 + h * f + h * 0.3, y0 + h * f + h * 0.9, DIM) } // flats
     else { const m = Math.max(1, Math.round(l / 0.13)); for (let f = 0; f < n; f++) for (let j = 0; j < m; j++) pane(s, at, l * (j + 0.5) / m, l / m - 0.03, y0 + h * f + 0.035, y0 + h * (f + 1) - 0.025, k === BLOCKS.length - 1 && f ? PALE : PANE) } // shops
-  }))
+  }); await turn() }
   return s.geometry()
 }

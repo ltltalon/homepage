@@ -1,6 +1,7 @@
 // Keychains as what they are: pendulums of three stiff links (cord, ring, leather tag) that touch each other and lie against the thing they hang from.
 // Rigid bodies solved on their positions (XPBD), in small steps. Everything here is in the space of that thing; 1 unit = 10 cm.
 import * as THREE from 'three'
+import { turns } from '../turns.js'
 
 const H = 1 / 480, G = 80
 const V = (...a) => new THREE.Vector3(...a)
@@ -37,9 +38,9 @@ const speed = (B, r, out) => out.crossVectors(B.w, r).add(B.v)
 
 /**
  * `hooks`: the points the keychains hang from. `wall`: (x, y, normal) → how far out the thing behind them reaches there; fills in the normal.
- * `free`: 0–1, how long they keep swinging.
+ * `free`: 0–1, how long they keep swinging. `turn`: see gl/turns.js.
  */
-export function createChains(hooks, { wall = null, free = 1 } = {}) {
+export async function createChains(hooks, { wall = null, free = 1, turn = turns() } = {}) {
   const chains = hooks.map(at => {
     let y = 0
     return LINKS.map(l => {
@@ -137,7 +138,7 @@ export function createChains(hooks, { wall = null, free = 1 } = {}) {
 
   const show = () => { for (const B of all) B.at.copy(B.top).applyQuaternion(B.q).add(B.x) }
   const wake = () => { awake = true; quiet = 0 }
-  for (let i = 0; i < 1400; i++) step() // let them come to rest before anybody looks
+  for (let i = 0; i < 1400; i++) { step(); if (i % 20 === 0) await turn() } // let them come to rest before anybody looks
   show()
 
   return {

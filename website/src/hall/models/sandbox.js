@@ -1,7 +1,7 @@
 // Delivery robot sandbox: the neighbourhood as a model in white card, and the robots that bring dinner from its four gates.
 // Notes, sources and the script it is built with: models/hall/sandbox.
 import * as THREE from 'three'
-import { board, pair, shade, stuff, trees } from './shelf.js'
+import { board, meshes, pair, shade, stuff, trees } from './shelf.js'
 import { dye, tufts } from './sihui-tracks-mix.js'
 import { createFleet } from './sandbox-fleet.js'
 import { houses } from './sandbox-houses.js'
@@ -29,15 +29,15 @@ function scored(ao, foot) {
   return m
 }
 
-export default async ({ room, calm }) => {
-  const object = new THREE.Group(), fleet = createFleet(calm), wood = new THREE.Group()
+export default async ctx => {
+  const { room, calm, turn, bring } = ctx, object = new THREE.Group(), fleet = await createFleet(calm, turn), wood = new THREE.Group()
   async function dress(next, fine) {
     const ao = await shade(fine ? 'sandbox' : 'sandbox-far')
-    next.traverse(o => { if (o.isMesh && o.material.name === 'mix') dye(o, { ...CITY, moss: LAWN }) })
-    if (fine) next.add(new THREE.Mesh(houses(), new THREE.MeshBasicMaterial({ name: 'mix' })))
+    for (const o of meshes(next)) if (o.material.name === 'mix') { dye(o, { ...CITY, moss: LAWN }); await turn() }
+    if (fine) next.add(new THREE.Mesh(await houses(turn), new THREE.MeshBasicMaterial({ name: 'mix' })))
     return { also: { mix: stuff('card', { ao, color: '#ffffff', shaded: true }), tower: scored(ao, Y.ground - next.getObjectByName('still-tower').position.y), moss: stuff('moss', { ao, color: LAWN }) } }
   }
-  const { object: built, detail } = await pair('sandbox', room, dress)
+  const { object: built, detail } = await pair('sandbox', ctx, dress)
   const plant = (list, more) => trees(list.map(([x, z, h]) => [x, Y.lawn, z, h]), { color: GREENS, seed: 3, wide: 1.1, ...more }), all = () => [plant(TREES.slice(0, PARK)), plant(TREES.slice(PARK), { color: STREET, seed: 9 })]
   wood.add(tufts(...all()))
   const hit = new THREE.Mesh(new THREE.BoxGeometry(30, 4.4, 18).translate(0, 2.2, 0)); hit.visible = false
@@ -46,7 +46,10 @@ export default async ({ room, calm }) => {
   let greeted = false, last = 0
   return {
     object, hit,
-    async detail() { await detail(); fleet.show(); wood.clear(); wood.add(...all()) },
+    async detail() {
+      const next = await detail(async () => { for (const o of fleet.object.children) if (!o.visible) await bring(o); return new THREE.Group().add(...all()) })
+      fleet.show(); wood.clear(); wood.add(next)
+    },
     tap() { fleet.call(!fleet.dinner); return true },
     update(st) {
       const gone = st.focus < 0.02 || st.t - last > 1; last = st.t // not asked for a second: the camera has cut to another room, and back

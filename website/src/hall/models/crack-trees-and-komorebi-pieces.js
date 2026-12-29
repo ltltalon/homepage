@@ -43,8 +43,9 @@ export function createPieces() {
     /**
      * Turns every mesh into one that follows the pieces: which one, is in the alpha of its colours.
      * `tone`: gives the colour of a material by its name, for the version that is seen from outside. All of that but the glass becomes a single mesh, made of 'far', with the colours in its corners.
+     * `turn`: see gl/turns.js.
      */
-    wear(scene, tone) {
+    async wear(scene, tone, turn) {
       const list = []; scene.traverse(o => { if (o.isMesh) list.push(o) })
       const bind = (g, material, parent) => {
         const s = new THREE.SkinnedMesh(g, material); s.bindMode = THREE.DetachedBindMode; s.bind(skeleton, new THREE.Matrix4()); s.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 20); s.frustumCulled = false
@@ -55,12 +56,12 @@ export function createPieces() {
         for (let i = 0; i < n; i++) { who[i * 4] = Math.round(c.getW(i) * 255); much[i * 4] = 255; for (let k = 0; k < 3; k++) if ((rgb[i * 3 + k] = Math.round(c.getComponent(i, k) * 255)) !== 255) plain = false }
         g.setAttribute('skinIndex', new THREE.BufferAttribute(who, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(much, 4, true))
         if (plain) g.deleteAttribute('color'); else g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true))
-        o.userData.parent = o.parent; o.removeFromParent()
+        o.userData.parent = o.parent; o.removeFromParent(); await turn()
       }
       if (!tone) return list.map(o => bind(o.geometry, o.material, o.userData.parent))
       const glass = list.filter(o => o.material.name === 'clear'), card = list.filter(o => !glass.includes(o)), far = new THREE.MeshBasicMaterial({ name: 'far' })
       for (const { geometry: g, material } of card) { g.setAttribute('aTone', all(g, tone(material.name.split('.')[0]).toArray())); if (!g.attributes.color) g.setAttribute('color', all(g, [1, 1, 0])) } // open to the sky, and no lamp near
-      return [bind(join(card.map(o => o.geometry), { position: 3, normal: 3, color: 3, aTone: 3, skinIndex: 4, skinWeight: 4 }), far, card[0].userData.parent), ...glass.map(o => bind(o.geometry, o.material, o.userData.parent))]
+      return [bind(await join(card.map(o => o.geometry), { position: 3, normal: 3, color: 3, aTone: 3, skinIndex: 4, skinWeight: 4 }, turn), far, card[0].userData.parent), ...glass.map(o => bind(o.geometry, o.material, o.userData.parent))]
     },
     /** Many equal things that stand on the pieces. `who`: the piece under each. `bend(i)`: leans it by [x, z], from its foot. */
     ride(mesh, who, bend) {

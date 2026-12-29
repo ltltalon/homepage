@@ -16,23 +16,25 @@ const FLAT = 2.68 // how high the ring is before it grows: as high as the second
 const ENDS = [[[-0.5, 0], [18.9, 1.2], [20.3, 2.6], [15.3, 7.6], [13.9, 6.2], [6.5, 6.5]], [[-0.5, 48], [6.5, 41], [13.9, 41.5], [15.3, 42.9], [10.3, 48], [8.9, 46.6]]]
 const PAINT = ['#1a1411', '#1a1411', '#3b5634', '#7a5a3c']
 
-export default async ({ calm }) => {
-  const plan = survey(), { list } = plan, r = dice(29), object = new THREE.Group(), model = new THREE.Group()
+export default async ({ calm, turn, bring }) => {
+  const plan = await survey(turn), { list } = plan, r = dice(29), object = new THREE.Group(), model = new THREE.Group()
   const ends = ENDS.map((poly, i) => ({ n: list.length + 1 + i, poly: poly.map(p => at(...p)), h: FLAT, about: [0, 0], along: [1, 0], filler: true })), all = [...list, ...ends]
-  const going = crowd(all, FLAT), share = { uMove: { value: going.map }, uGrown: { value: 1 }, uGround: { value: picture(shadeOfGround(plan)) }, uLeaf: { value: leaves() } }
+  const going = crowd(all, FLAT), share = { uMove: { value: going.map }, uGrown: { value: 1 }, uGround: { value: picture(await shadeOfGround(plan, turn)) }, uLeaf: { value: leaves() } }
   const card = moving(stuff('card', { shaded: true }), share), moss = moving(stuff('moss', { color: '#ffffff', shaded: true }), share, { planted: true }), clear = moving(stuff('clear', { shaded: true, opacity: 0.3 }), share), shades = [movingShadow(share), movingShadow(share, { planted: true })]
 
   /** The whole model once: `fine` or as it looks from afar. */
-  function build(fine) {
-    const { mesh: walls, glass, rails } = house(plan, FLAT, fine), { mesh: leaf } = greens(plan, rails, fine), ground = site(plan, walls, leaf), group = new THREE.Group()
+  async function build(fine) {
+    const { mesh: walls, glass, rails } = await house(plan, FLAT, fine, turn), { mesh: leaf } = await greens(plan, rails, fine, turn), ground = site(plan, walls, leaf), group = new THREE.Group(), parts = []
     for (const e of ends) walls.plate(e.poly, -0.6, FLAT, [1, 1, 1], 1, e.n)
-    const parts = [[walls, card, shades[0]], [leaf, moss, shades[1]], ...(fine ? [[glass, clear]] : [])].map(([sheet, material, shade]) => { const m = new THREE.Mesh(sheet.geometry(), material); if (shade) { m.customDepthMaterial = shade; m.castShadow = m.receiveShadow = true } m.frustumCulled = false; group.add(m); return m })
+    for (const [sheet, material, shade] of [[walls, card, shades[0]], [leaf, moss, shades[1]], ...(fine ? [[glass, clear]] : [])]) {
+      const m = new THREE.Mesh(await sheet.geometry(turn), material); if (shade) { m.customDepthMaterial = shade; m.castShadow = m.receiveShadow = true } m.frustumCulled = false; group.add(m); parts.push(m)
+    }
     const wood = trees(ground.trees, { color: ['#728b50', '#617b45', '#7f9658', '#566f3e'], seed: 6 })
     group.add(wood); if (fine) group.add(folk(ground.people, { h: 0.27, color: PAINT }))
     wood.children.forEach(m => { m.userData.full = m.instanceMatrix.array.slice() })
     return { group, parts, wood }
   }
-  let now = build(false)
+  let now = await build(false)
   const shell = new THREE.Mesh(now.parts[0].geometry, new THREE.MeshBasicMaterial()), base = board()
   shell.visible = false
   model.position.y = BOARD + UP; model.add(now.group, shell); object.add(base, model)
@@ -63,7 +65,7 @@ export default async ({ calm }) => {
 
   return {
     object, hit: [shell, base],
-    detail() { const next = build(true); model.remove(now.group); model.add(next.group); now = next; last = -1; show() },
+    async detail() { const next = await build(true); await bring(next.group); model.remove(now.group); model.add(next.group); now = next; last = -1; show() },
     tap(hit, st) {
       if (calm) { t = t === LONG ? 0.42 : LONG; way = 0; show(); return true }
       const q = model.worldToLocal(p.copy(hit.point))

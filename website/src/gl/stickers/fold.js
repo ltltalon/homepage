@@ -1,7 +1,7 @@
 // How a sticker gets round an edge, as a model that follows the scroll: half of the shell laid out flat, folded up with the stickers on it,
 // and its corners covered at the end. All of it comes from the functions the suitcase itself uses, `lay` and `settle`.
 import * as THREE from 'three'
-import { ease, lerp, span, stand, sun, turntable } from '../engine.js'
+import { ease, lerp, span, stand, sun, turntable, watch } from '../engine.js'
 import { ART, pictures } from './art.js'
 import { guard } from './case.js'
 import { A, B, C, GUARD, Q, SHELL, lay, settle } from './shell.js'
@@ -73,7 +73,7 @@ function sticker(id, files, rank) {
 
 export const buildFold = () => async ({ env, stage }) => {
   const files = await pictures(), { scene, camera, need, aim } = stand(env, { fov: 20, w: 7.4, h: 10.2, power: 0.85 })
-  const light = sun(scene, { power: 1.7, pos: [-5, 9, 11], area: 5, map: 1024, radius: 4 })
+  const light = sun(scene, { power: 1.7, pos: [-5, 9, 11], area: 5, map: 1024, radius: 4 }), moved = watch(light)
   const model = new THREE.Group(); scene.add(model)
   const sheet = new THREE.Mesh(net(), paper()); sheet.receiveShadow = true; sheet.frustumCulled = false; model.add(sheet)
 
@@ -115,7 +115,7 @@ export const buildFold = () => async ({ env, stage }) => {
         const text = Math.round(k * 90) + '°'
         if (text !== shown) shown = word.dataset.word = word.textContent = text
       }
-      model.position.z = lerp(-SHELL.d / 2, -SHELL.d / 4, k)
+      model.position.z = lerp(-SHELL.d / 2, -SHELL.d / 4, k); moved(p)
       need.az = swing * 0.72 + turn.yaw + (st.pointer.over ? st.pointer.x * 0.05 : 0); need.el = swing * 0.42 + turn.pitch
       need.w = lerp(7.4, 6.4, k); need.h = lerp(10.2, 8.4, k); need.y = lerp(-0.35, -0.3, k)
       aim(st)

@@ -2,7 +2,7 @@
 // The building is drawn a second time, hanging below the water, by the same camera but in plain light, into a picture as wide as the screen; the water looks things up in that picture, a little beside where they are.
 // The picture is drawn anew only when the camera, the stand or the roof has moved. The waves go on without it.
 import * as THREE from 'three'
-import { damp } from '../../gl/engine.js'
+import { compile, damp } from '../../gl/engine.js'
 import { M, WATER, X, Y } from './in-water-size.js'
 
 const SHARE = 0.8, NIGHT = 0x060505 // of the size of the screen; what lies behind everything
@@ -56,20 +56,27 @@ export function createPools(renderer) {
 
   return {
     water, stirred,
-    /** `next`: the building as it comes from its file. The plain version is good enough for the water; of the finer one it takes the roof. */
+    /** `next`: the building as it comes from its file. The plain version is good enough for the water; of the finer one it takes the roof. Back: what to call when it takes over. */
     wear(next, fine) {
-      for (const o of flip.children.filter(o => o.isInstancedMesh && !o.userData.keep)) flip.remove(o)
-      next.traverse(o => {
-        if (!o.isMesh || !look(o)) return
-        if (o.isInstancedMesh) return this.hang(o, 'card')
-        if (fine) return
-        flip.add(new THREE.Mesh(o.geometry, look(o)))
-      })
-      fresh = false
+      const still = [], many = []
+      next.traverse(o => { if (!o.isMesh || !look(o)) return; if (o.isInstancedMesh) many.push(o); else if (!fine) still.push(new THREE.Mesh(o.geometry, look(o))) })
+      return () => {
+        for (const o of flip.children.filter(o => o.isInstancedMesh && !o.userData.keep)) flip.remove(o)
+        for (const o of still) flip.add(o)
+        for (const o of many) this.hang(o, 'card')
+        fresh = false
+      }
     },
     /** Something made of many equal parts: it moves when they do. */
     hang(o, as, keep = false) {
       const twin = new THREE.InstancedMesh(o.geometry, looks[as], 0); twin.count = o.count; twin.instanceMatrix = o.instanceMatrix; twin.frustumCulled = false; twin.userData.keep = keep; flip.add(twin)
+    },
+    /** Takes the mirrored building over to the graphics card, one part after the other. `turn`: see gl/turns.js. */
+    async ready(turn) {
+      const eye = new THREE.PerspectiveCamera(), all = [...flip.children], draw = f => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(picture); const back = f(); renderer.setRenderTarget(was); return back }
+      await draw(() => compile(renderer, scene, eye)) // a program depends on where it draws
+      for (const o of all) { all.forEach(x => { x.visible = x === o; x.frustumCulled = false }); draw(() => renderer.render(scene, eye)); await turn() }
+      for (const o of all) { o.visible = true; o.frustumCulled = !o.isInstancedMesh }
     },
     step(st, object, moved) {
       let much = 0

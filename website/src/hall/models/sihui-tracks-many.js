@@ -7,10 +7,10 @@ import { stuff } from './shelf.js'
 
 const BED = linear('#a08a75'), RAIL = linear('#2a211c'), TIE = linear('#8a735f'), POST = linear('#efebe2'), PANE = linear('#6d6962'), RAILING = linear('#d6d1c7'), INK = linear('#1a1411'), PIN = linear('#8f8a82')
 
-/** Tracks and columns. `ground(x, z)`, `bed(x, z)`: where the ground, and the gravel of the four main lines, lie in the picture of light and shade. */
-export function railway(ground, bed, fine) {
+/** Tracks and columns. `ground(x, z)`, `bed(x, z)`: where the ground, and the gravel of the four main lines, lie in the picture of light and shade. `turn`: see gl/turns.js. */
+export async function railway(ground, bed, fine, turn) {
   const s = sheet()
-  RAILS.forEach((points, k) => {
+  for (const [k, points] of RAILS.entries()) {
     const main = k < 4, y = Y.ground + (main ? 0.021 : 0.012), on = main ? bed : ground, line = route(points, { step: points.length > 2 ? 0.45 : 40 })
     for (const part of onBoard(line.plan)) {
       s.light = on
@@ -21,8 +21,9 @@ export function railway(ground, bed, fine) {
         const [u, v] = [Math.cos(p.a), Math.sin(p.a)], c = (e, n) => [p.x + u * e - v * n, y + 0.007, p.z + v * e + u * n]
         s.quad([c(-0.03, 0.14), c(0.03, 0.14), c(0.03, -0.14), c(-0.03, -0.14)], TIE)
       }
+      await turn()
     }
-  })
+  }
   const high = { d: Y.deck - 0.1, n: Y.net - 0.07, t: Y.run - 0.07 }
   COLUMNS.plan.forEach((row, j) => [...row].forEach((c, i) => {
     if (c === ' ' || (!fine && j > 1 && j < 17 && c === 'd')) return
@@ -30,14 +31,15 @@ export function railway(ground, bed, fine) {
     s.light = (_, __, y) => spot(Math.max(0.05, 0.75 - deep * 0.16) * (y > high[c] - 0.1 ? 0.6 : 1), 0.72)
     s.bar(x, z, 0.115, 0.115, Y.ground, high[c], POST)
   }))
+  await turn()
   return s.geometry()
 }
 
 /** What belongs to the deck: railings round the courts, and the windows of the old flats. */
-export function fittings() { const s = sheet(); s.light = () => spot(1, 1); railings(s); windows(s); return s.geometry() }
+export async function fittings(turn) { const s = sheet(); s.light = () => spot(1, 1); await railings(s, turn); await windows(s, turn); return s.geometry() }
 
 /** thin posts close together, from afar a grey veil, and a dark rail on top */
-function railings(s) {
+async function railings(s, turn) {
   for (const [closed, points] of FENCES) {
     const line = route(points, { closed, step: 0.18 }).plan, y = Y.top
     s.band(line, 0.016, y, PIN, 0.022); s.band(line, 0.024, y + 0.122, INK, 0.018)
@@ -45,11 +47,12 @@ function railings(s) {
       const u = Math.cos(p.a) * 0.008, v = Math.sin(p.a) * 0.008, q = [[p.x - u, y, p.z - v], [p.x + u, y, p.z + v], [p.x + u, y + 0.124, p.z + v], [p.x - u, y + 0.124, p.z - v]]
       s.quad(q, PIN); s.quad([...q].reverse(), PIN)
     }
+    await turn()
   }
 }
 
 /** The windows of the blocks of flats as they are in the renderings: two wide ones, a small one, two balconies, and back again. */
-function windows(s) {
+async function windows(s, turn) {
   const kinds = { a: 3.3, b: 2.4, c: 3.4 }, bay = [...'aabccbaa']
   for (const [x0, z0, x1, z1, floors] of WALLS) {
     const long = Math.hypot(x1 - x0, z1 - z0) / METRE, e = [(x1 - x0) / long, (z1 - z0) / long], out = [e[1] / METRE, -e[0] / METRE], n = Math.round(long / 24.8), whole = long / (24.8 * n)
@@ -64,6 +67,7 @@ function windows(s) {
         else { q(1.45, 1.1, 2.65, PANE); q(1.5, 0.15, 1.1, RAILING, 0.014) }
       }
     }
+    await turn()
   }
 }
 

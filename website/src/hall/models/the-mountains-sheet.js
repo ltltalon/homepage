@@ -33,11 +33,12 @@ export function sheet(rooted = false) {
       const sign = area(poly) > 0 ? 1 : -1
       poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], [l, r] = sign > 0 ? [q, p] : [p, q], o = typeof open === 'number' ? open : Math.min(...open); s.quad([l[0], y0, l[1]], [r[0], y0, r[1]], [r[0], y1, r[1]], [l[0], y1, l[1]], side, o * 0.8, unit, what) })
     },
-    geometry() {
+    async geometry(turn) {
       const g = new THREE.BufferGeometry()
-      g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(face), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(new Uint8ClampedArray(tone), 4, true)); g.setAttribute('mark', new THREE.BufferAttribute(new Uint16Array(mark), 2))
+      g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(face), 4, true)); await turn()
+      g.setAttribute('color', new THREE.BufferAttribute(new Uint8ClampedArray(tone), 4, true)); g.setAttribute('mark', new THREE.BufferAttribute(new Uint16Array(mark), 2)); await turn()
       if (rooted) g.setAttribute('root', new THREE.Float32BufferAttribute(root, 3))
-      g.setIndex(index); g.computeBoundingSphere()
+      g.setIndex(index); await turn(); g.computeBoundingSphere()
       return g
     },
   }

@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ready, scout } from '../gl/engine.js'
 import { PAINT, paint } from './kit.js'
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color()
@@ -260,38 +261,46 @@ export function ware(options = {}) {
 
 /** Directions spread evenly over the ball, in an order that is even already after the first few. */
 const spot = i => { let f = 0, d = 0.5; for (let k = i + 1; k; k >>= 1) { f += d * (k & 1); d /= 2 } const h = 1 - 2 * f, r = Math.sqrt(1 - h * h), t = i * 2.399963; return new THREE.Vector3(Math.cos(t) * r, h, Math.sin(t) * r) }
+const D = 768 // how fine it looks
 let shade
+const shader = () => (shade ??= {
+  seen: new THREE.WebGLRenderTarget(D, D, { depthTexture: new THREE.DepthTexture(D, D, THREE.UnsignedIntType) }),
+  solid: new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }),
+  look: new THREE.ShaderMaterial({
+    uniforms: { eye: { value: new THREE.Matrix4() }, ray: { value: new THREE.Vector3() }, depth: { value: null }, off: { value: 0.03 }, sky: { value: 1 } },
+    vertexShader: `attribute vec2 cell; uniform mat4 eye; uniform vec3 ray; uniform sampler2D depth; uniform float off, sky; varying vec2 v;
+      void main() {
+        float c = dot(normal, ray); vec4 p = eye * vec4(position + normal * off + ray * off * 0.5, 1.0); vec3 s = p.xyz * 0.5 + 0.5; float open = 0.0;
+        for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 || i == 3 ? -0.7 : 0.7, i < 2 ? -0.7 : 0.7) / ${D}.0; open += step(s.z - 0.0006, texture2D(depth, s.xy + o).r) * 0.25; }
+        float w = max(c, 0.0) * sky; v = vec2(open * w, w); gl_Position = vec4(cell, 0.0, 1.0); gl_PointSize = 1.0;
+      }`,
+    fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(v, 0.0, 1.0); }',
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false,
+  }),
+  done: new THREE.ShaderMaterial({
+    uniforms: { sum: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D sum; varying vec2 v; void main() { vec2 s = texture2D(sum, v).rg; gl_FragColor = vec4(vec3(s.g > 0.0 ? s.r / s.g : 1.0), 1.0); }',
+  }),
+  full: new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))),
+})
+const tools = new Set()
+/** Asks for its programs before the first part is there, see `scout`. */
+export function askShaded(renderer) {
+  const { solid, look, done, full } = shader(), some = new THREE.PlaneGeometry().deleteAttribute('uv').setAttribute('cell', new THREE.Float32BufferAttribute(8, 2))
+  scout(renderer, tools).render(new THREE.Group().add(new THREE.Mesh(some, solid), new THREE.Points(some, look), new THREE.Mesh(full.geometry, done)))
+}
 /**
  * Works out how open every vertex lies, by looking at these parts from many sides, and darkens their colours by it. They have to stand where they belong.
  * `walls`: large faces nearby that take light away, as [middle, normal, size]. `dark`: what is left in the deepest corner. `only`: the parts to darken, if not all.
  */
 export async function shaded(renderer, parts, { walls = [], dark = 0.32, looks = 72, only = parts, power = 1 } = {}) {
+  await ready(renderer, tools)
   const bare = g => { const b = new THREE.BufferGeometry(); b.setAttribute('position', g.attributes.position); b.setAttribute('normal', g.attributes.normal); b.setIndex(g.index); return b }
   const body = mergeGeometries(parts.map(bare)), mine = mergeGeometries(only.map(bare)), n = mine.attributes.position.count, W = 256, H = Math.ceil(n / W), cell = new Float32Array(n * 2)
   for (let i = 0; i < n; i++) { cell[i * 2] = ((i % W) + 0.5) / W * 2 - 1; cell[i * 2 + 1] = (Math.floor(i / W) + 0.5) / H * 2 - 1 }
   mine.setAttribute('cell', new THREE.BufferAttribute(cell, 2)); mine.setIndex(null); body.computeBoundingSphere()
-  const { center, radius } = body.boundingSphere, D = 768
-  shade ??= {
-    seen: new THREE.WebGLRenderTarget(D, D, { depthTexture: new THREE.DepthTexture(D, D, THREE.UnsignedIntType) }),
-    solid: new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }),
-    look: new THREE.ShaderMaterial({
-      uniforms: { eye: { value: new THREE.Matrix4() }, ray: { value: new THREE.Vector3() }, depth: { value: null }, off: { value: 0.03 }, sky: { value: 1 } },
-      vertexShader: `attribute vec2 cell; uniform mat4 eye; uniform vec3 ray; uniform sampler2D depth; uniform float off, sky; varying vec2 v;
-        void main() {
-          float c = dot(normal, ray); vec4 p = eye * vec4(position + normal * off + ray * off * 0.5, 1.0); vec3 s = p.xyz * 0.5 + 0.5; float open = 0.0;
-          for (int i = 0; i < 4; i++) { vec2 o = vec2(i == 0 || i == 3 ? -0.7 : 0.7, i < 2 ? -0.7 : 0.7) / ${D}.0; open += step(s.z - 0.0006, texture2D(depth, s.xy + o).r) * 0.25; }
-          float w = max(c, 0.0) * sky; v = vec2(open * w, w); gl_Position = vec4(cell, 0.0, 1.0); gl_PointSize = 1.0;
-        }`,
-      fragmentShader: 'varying vec2 v; void main() { gl_FragColor = vec4(v, 0.0, 1.0); }',
-      depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false,
-    }),
-    done: new THREE.ShaderMaterial({
-      uniforms: { sum: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main() { v = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: 'uniform sampler2D sum; varying vec2 v; void main() { vec2 s = texture2D(sum, v).rg; gl_FragColor = vec4(vec3(s.g > 0.0 ? s.r / s.g : 1.0), 1.0); }',
-    }),
-    full: new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))),
-  }
-  const { seen, solid, look, done, full } = shade, near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }
+  const { center, radius } = body.boundingSphere
+  const { seen, solid, look, done, full } = shader(), near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }
   const sum = new THREE.WebGLRenderTarget(W, H, { ...near, type: THREE.HalfFloatType }), out = new THREE.WebGLRenderTarget(W, H, near)
   const room = new THREE.Scene(), dots = new THREE.Scene(), last = new THREE.Scene(), points = new THREE.Points(mine, look), eye = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0, radius * 4)
   const block = new THREE.Mesh(body, solid); block.frustumCulled = points.frustumCulled = full.frustumCulled = false

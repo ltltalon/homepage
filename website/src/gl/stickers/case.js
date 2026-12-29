@@ -3,6 +3,8 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { keeper } from '../../lib/keep.js'
+import { turns } from '../turns.js'
 import { A, B, C, FRAME, GROOVE, GROOVES, GUARD, Q, SHELL, groove, lay } from './shell.js'
 
 const { w, h, d, r } = SHELL
@@ -54,7 +56,7 @@ function sweep(points, a, b, n = 12) {
 
 /* ---------- the shell ---------- */
 
-function half(side) {
+function* half(side) {
   const p = [0, 0, 0], n = [0, 0, 0], q = [0, 0, 0], q2 = [0, 0, 0], e = 1e-4
   const across = lim => {
     const xs = new Set([-lim, lim])
@@ -73,16 +75,14 @@ function half(side) {
     return [p.map((v, i) => v - n[i] * deep), N.map(v => v / l), (1 - 0.42 * (deep / GROOVE.depth) ** 2) * (0.72 + 0.28 * near(seam, 0.09)) * (0.8 + 0.2 * near(guard, 0.09))]
   }
   const end = Q + C - 0.02, near = steps(0, 1, 4).map(t => B - GUARD - 0.12 + 0.12 * t)
-  return [
-    sheet(across(A + end), [-B, ...near.map(v => -v).reverse(), ...near, B], at),
-    sheet(across(A), [...steps(B, B + Q, 10), B + Q + C - FRAME - 0.09, B + end], at),
-    sheet(across(A), [-(B + end), -(B + Q + C - FRAME - 0.09), ...steps(-(B + Q), -B, 10)], at),
-    // between a corner guard and the frame the edge from top to side shows; it is on no sheet, since no sticker can get there
-    ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sy]) => sheet(steps(0, Math.PI / 2, 10), [0.02, FRAME + 0.09, C - GUARD - 0.09, C - GUARD, C - GUARD + 0.08], (t, z) => {
-      const n = [Math.cos(t) * sx, Math.sin(t) * sy, 0]
-      return [[A * sx + n[0] * r, B * sy + n[1] * r, z * side], n, z <= FRAME || z >= C - GUARD ? 0.76 : 0.98]
-    })),
-  ]
+  yield sheet(across(A + end), [-B, ...near.map(v => -v).reverse(), ...near, B], at)
+  yield sheet(across(A), [...steps(B, B + Q, 10), B + Q + C - FRAME - 0.09, B + end], at)
+  yield sheet(across(A), [-(B + end), -(B + Q + C - FRAME - 0.09), ...steps(-(B + Q), -B, 10)], at)
+  // between a corner guard and the frame the edge from top to side shows; it is on no sheet, since no sticker can get there
+  for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) yield sheet(steps(0, Math.PI / 2, 10), [0.02, FRAME + 0.09, C - GUARD - 0.09, C - GUARD, C - GUARD + 0.08], (t, z) => {
+    const n = [Math.cos(t) * sx, Math.sin(t) * sy, 0]
+    return [[A * sx + n[0] * r, B * sy + n[1] * r, z * side], n, z <= FRAME || z >= C - GUARD ? 0.76 : 0.98]
+  })
 }
 
 /* ---------- corner guards ---------- */
@@ -151,50 +151,67 @@ function castor() {
   ])
 }
 
-/** `pull`: 0 with the trolley pushed in, 1 with it all the way out. `plain`: it casts the shadow of a plain box, which is enough in a room and costs a quarter. */
-export function buildCase({ color = 0x86bdd6, metal = 0xd8d3c8, pull = 1, plain = false } = {}) {
-  const object = new THREE.Group(), body = new THREE.Group()
-  body.position.y = MIDDLE; object.add(body)
-  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.46, vertexColors: true })
-  const steel = new THREE.MeshStandardMaterial({ color: metal, roughness: 0.36, metalness: 0.55, vertexColors: true })
-  const rubber = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, vertexColors: true })
-  const mesh = (list, material, to) => { const o = new THREE.Mesh(mergeGeometries(list.map(g => piece(g))), material); o.castShadow = o.receiveShadow = true; to.add(o); return o }
-  const ink = 0x1f1c1d
+const keep = keeper()
+/** Every shape of the case. Worked out once, step by step (gl/turns.js), for all who show one: the room, the sticker station, its page. */
+const shapes = turn => keep('case', async () => {
+  const ink = 0x1f1c1d, side = w / 2, top = h / 2, list = []
+  /** One mesh for everything of the same material. */
+  const join = async list => { const all = []; for (const g of list) { all.push(piece(g)); await turn() } const one = mergeGeometries(all); await turn(); return one }
 
-  const shell = mesh([...half(1), ...half(-1)].map(wind), paint, body)
-  const plate = guard(), guards = []
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) guards.push(piece(plate.clone(), { flip: [x, y, z] }))
+  for (const s of [1, -1]) for (const g of half(s)) { list.push(wind(g)); await turn() }
+  const shell = await join(list)
+
+  const plate = guard(), guards = []; await turn()
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) { guards.push(piece(plate.clone(), { flip: [x, y, z] })); await turn() }
   const lip = [[-FRAME, -0.02], [-FRAME, 0.024], [-FRAME + 0.014, 0.036], [-0.034, 0.036], [-0.022, 0.026], [-0.022, 0]]
-  const side = w / 2, top = h / 2, lock = y => [
+  const lock = y => [
     piece(rounded(0.12, 0.6, 0.38, 0.05), { at: [side + 0.03, y, 0] }), piece(rounded(0.07, 0.34, 0.2, 0.03), { at: [side + 0.1, y - 0.06, 0], tint: 0xf4f1ea }),
   ]
-  const metalwork = mesh([
+  const metalwork = await join([
     ...guards, band(lip), band([...lip].reverse().map(([z, u]) => [-z, u])), ...lock(1.38), ...lock(-1.38),
     piece(rounded(2.34, 0.09, 0.34, 0.045), { at: [0, top + 0.02, BACK] }),
-  ], steel, body)
-  if (plain) {
-    shell.castShadow = metalwork.castShadow = false
-    const box = new THREE.Mesh(rounded(w - 0.06, h - 0.06, d - 0.06, r, 4), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); box.castShadow = true; body.add(box)
-  }
+  ])
+
   const grip = (len, lift) => sweep([[-len / 2, 0.02], [-len / 2 + 0.07, lift * 0.75], [-len / 2 + 0.24, lift], [0, lift * 1.12], [len / 2 - 0.24, lift], [len / 2 - 0.07, lift * 0.75], [len / 2, 0.02]], 0.2, 0.085)
   const foot = at => piece(rounded(0.24, 0.1, 0.24, 0.045), { at, tint: ink })
-  mesh([
+  const trim = await join([
     piece(band([[-0.024, 0.014], [0.024, 0.014]]), { tint: 0x141213 }),
     piece(wind(grip(1.24, 0.2)), { at: [0, top + 0.02, -0.27], tint: ink }), foot([-0.62, top + 0.03, -0.27]), foot([0.62, top + 0.03, -0.27]),
     piece(wind(grip(1.24, 0.2)), { at: [side + 0.03, 0, 0], turn: [0, 0, -Math.PI / 2], tint: ink }), piece(rounded(0.1, 0.24, 0.24, 0.045), { at: [side + 0.04, -0.62, 0], tint: ink }), piece(rounded(0.1, 0.24, 0.24, 0.045), { at: [side + 0.04, 0.62, 0], tint: ink }),
     ...[-0.4, 0.4].map(z => piece(new THREE.CylinderGeometry(0.075, 0.09, 0.07, 14).rotateZ(Math.PI / 2), { at: [-side - 0.02, 1.75, z], tint: ink })),
     ...[-0.4, 0.4].map(z => piece(new THREE.CylinderGeometry(0.075, 0.09, 0.07, 14).rotateZ(Math.PI / 2), { at: [-side - 0.02, -1.75, z], tint: ink })),
-  ], rubber, body)
+  ])
+  return {
+    shell, metalwork, trim, castor: castor(), plain: rounded(w - 0.06, h - 0.06, d - 0.06, r, 4),
+    // the trolley: two stages, and the handle on the upper one
+    tubes: [await join(TUBES.map(x => piece(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 18), { at: [x, -1.1, 0] }))), await join(TUBES.map(x => piece(new THREE.CylinderGeometry(0.074, 0.074, 2.2, 18), { at: [x, -1.1, 0], tint: 0xf2efe8 })))],
+    handle: await join([piece(rounded(2.22, 0.27, 0.3, 0.12, 5), { at: [0, 0.03, 0], tint: ink }), piece(rounded(0.42, 0.05, 0.13, 0.02), { at: [0, 0.17, 0], tint: 0x4a4546 })]),
+  }
+})
+
+/** `pull`: 0 with the trolley pushed in, 1 with it all the way out. `plain`: it casts the shadow of a plain box, which is enough in a room and costs a quarter. */
+export async function buildCase({ color = 0x86bdd6, metal = 0xd8d3c8, pull = 1, plain = false, turn = turns() } = {}) {
+  const made = await shapes(turn), object = new THREE.Group(), body = new THREE.Group(), top = h / 2
+  body.position.y = MIDDLE; object.add(body)
+  const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.46, vertexColors: true })
+  const steel = new THREE.MeshStandardMaterial({ color: metal, roughness: 0.36, metalness: 0.55, vertexColors: true })
+  const rubber = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, vertexColors: true })
+  const mesh = (g, material, to) => { const o = new THREE.Mesh(g, material); o.castShadow = o.receiveShadow = true; to.add(o); return o }
+
+  const shell = mesh(made.shell, paint, body), metalwork = mesh(made.metalwork, steel, body)
+  if (plain) {
+    shell.castShadow = metalwork.castShadow = false
+    const box = new THREE.Mesh(made.plain, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); box.castShadow = true; body.add(box)
+  }
+  mesh(made.trim, rubber, body)
 
   /* the trolley: two stages that slide, their lower ends hidden in the case */
   const stage = [new THREE.Group(), new THREE.Group()]
-  stage.forEach(s => { s.position.set(0, top, BACK); body.add(s) })
-  mesh(TUBES.map(x => piece(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 18), { at: [x, -1.1, 0] })), steel, stage[0])
-  mesh(TUBES.map(x => piece(new THREE.CylinderGeometry(0.074, 0.074, 2.2, 18), { at: [x, -1.1, 0], tint: 0xf2efe8 })), steel, stage[1])
-  mesh([piece(rounded(2.22, 0.27, 0.3, 0.12, 5), { at: [0, 0.03, 0], tint: ink }), piece(rounded(0.42, 0.05, 0.13, 0.02), { at: [0, 0.17, 0], tint: 0x4a4546 })], rubber, stage[1])
+  stage.forEach((s, i) => { s.position.set(0, top, BACK); body.add(s); mesh(made.tubes[i], steel, s) })
+  mesh(made.handle, rubber, stage[1])
 
   /* castors: one drawing for all four */
-  const wheels = new THREE.InstancedMesh(castor(), rubber, 4), swivel = [0.5, -0.4, 0.2, 2.6], q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0)
+  const wheels = new THREE.InstancedMesh(made.castor, rubber, 4), swivel = [0.5, -0.4, 0.2, 2.6], q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0)
   wheels.castShadow = wheels.receiveShadow = true; wheels.frustumCulled = false; object.add(wheels)
   const place = () => { CASTORS.forEach(([x, z], i) => wheels.setMatrixAt(i, m4.compose(v3.set(x, 0, z), q.setFromAxisAngle(Y, swivel[i]), one))); wheels.instanceMatrix.needsUpdate = true }
   place()
@@ -225,7 +242,7 @@ export function buildCase({ color = 0x86bdd6, metal = 0xd8d3c8, pull = 1, plain 
       if (moved) place()
       return moved
     },
-    dispose() { object.traverse(o => o.geometry?.dispose()); for (const m of [paint, steel, rubber]) m.dispose() },
+    dispose() { wheels.dispose(); for (const m of [paint, steel, rubber]) m.dispose() }, // the shapes belong to everyone
   }
   api.pull = pull
   return api

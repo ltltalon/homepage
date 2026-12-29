@@ -34,11 +34,12 @@ const grain = () => once('grain', () => texture(1024, 512, (x, w, h) => {
 /** Plaster and card: almost nothing, just enough that a large face does not look computed. Two sizes of cloud and a little grain, all of it within two per cent. */
 const fibre = () => once('fibre', () => texture(512, 512, (x, w, h) => {
   const roll = dice(5), d = x.createImageData(w, h), wave = Array.from({ length: 9 }, () => [Math.ceil(roll() * 5), Math.floor(roll() * 6 - 3), roll() * 6.283])
-  for (let i = 0; i < w * h; i++) {
-    const a = i % w / w * 6.283185, b = Math.floor(i / w) / h * 6.283185; let c = 0
-    for (const [m, n, q] of wave) c += Math.sin(a * m + b * n + q)
-    const v = 251 + c * 0.32 + (roll() - 0.5) * 3
-    d.data[i * 4] = v; d.data[i * 4 + 1] = v - 0.4; d.data[i * 4 + 2] = v - 1; d.data[i * 4 + 3] = 255
+  // sin(across + down) = sin(across) cos(down) + cos(across) sin(down): so each wave needs its sines once per column and once per row, and not at every point
+  const across = wave.map(([m, , q]) => [Math.sin, Math.cos].map(f => Float64Array.from({ length: w }, (_, i) => f(i / w * 6.283185 * m + q)))), row = new Float64Array(w)
+  for (let j = 0, o = 0; j < h; j++) {
+    row.fill(0)
+    wave.forEach(([, n], k) => { const b = j / h * 6.283185 * n, s = Math.sin(b), c = Math.cos(b), [sin, cos] = across[k]; for (let i = 0; i < w; i++) row[i] += sin[i] * c + cos[i] * s })
+    for (let i = 0; i < w; i++, o += 4) { const v = 251 + row[i] * 0.32 + (roll() - 0.5) * 3; d.data[o] = v; d.data[o + 1] = v - 0.4; d.data[o + 2] = v - 1; d.data[o + 3] = 255 }
   }
   x.putImageData(d, 0, 0)
 }))

@@ -25,7 +25,8 @@
 .is-ready .hour.on { opacity: 1; visibility: visible; transition: opacity .35s; }
 .hour::before { content: ''; position: absolute; inset: -14px -10px; } /* room for a finger */
 .hour span { opacity: .6; transition: opacity .3s; }
-.hour:hover span, .hour[aria-pressed=false] .hour-day, .hour[aria-pressed=true] .hour-night { opacity: 1; }
+.hour[aria-pressed=false] .hour-day, .hour[aria-pressed=true] .hour-night { opacity: 1; }
+@media (hover: hover) { .hour:hover span { opacity: 1; } } /* on a phone it would stay like that after a touch */
 .hour svg { width: .95em; height: .95em; fill: currentColor; overflow: visible; }
 
 .end { position: relative; height: 100vh; height: 100svh; background: var(--ink); color: var(--chalk); box-shadow: 0 -1px var(--ink); } /* the shadow hides the hairline a fractional page height leaves above it */
@@ -55,7 +56,7 @@
 .no-gl .desk { height: auto; }
 .no-gl :is(.desk, .end) :is(canvas, .hero-hint, .hour, .tag) { display: none; }
 .no-gl .desk .pin { position: relative; height: auto; padding: calc(84px + min(32vh, 29vw) + 40px) var(--gut) 60px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-.no-gl :is(.hero-copy, .desk-all, .card) { position: relative; inset: auto; width: auto; opacity: 1; pointer-events: auto; translate: none; }
+.no-gl :is(.hero-copy, .desk-all, .card) { position: relative; inset: auto; width: auto; opacity: 1; pointer-events: auto; translate: none; transition: none; } /* they are where they are measured */
 .no-gl .desk-all { grid-column: 2 / -1; max-width: none; }
 .no-gl :is(.hero-copy, .desk-all) { align-items: start; margin-bottom: 40px; }
 .no-gl .end { height: auto; }

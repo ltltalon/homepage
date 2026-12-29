@@ -14,15 +14,16 @@ import { card, wood } from './room/surfaces.js'
 import { buildComputer, buildDrawers, buildPhones } from './room/under.js'
 import { buildSwitch } from './room/walls.js'
 
-export async function buildRoom({ renderer, hours }) {
-  const contact = createContact(SURFACES), parts = createParts({ contact })
-  const shell = buildShell(parts)
-  buildFurniture(parts)
-  const things = [shell.roof, shell.window, buildDrawers(parts), buildComputer(parts), buildPhones(parts), buildSwitch(parts, hours)]
-  for (const m of [card('wall'), wood('floor'), wood('desk')]) m.aoMap = contact.texture
-  const object = new THREE.Group(), chair = buildChair()
+/** `turn`: between two steps, so that the page does not stand still for all of it (gl/turns.js). */
+export async function buildRoom({ hours, turn }) {
+  const contact = createContact(SURFACES), parts = createParts({ contact }); await turn()
+  for (const make of [() => card('wall'), () => wood('floor'), () => wood('desk')]) { make().aoMap = contact.texture; await turn() }
+  const shell = await buildShell(parts, turn), things = [shell.roof, shell.window]
+  buildFurniture(parts); await turn()
+  for (const build of [buildDrawers, buildComputer, buildPhones, p => buildSwitch(p, hours)]) { things.push(build(parts)); await turn() }
+  const object = new THREE.Group(), chair = buildChair(); await turn()
   chair.standing.position.set(...SEAT); chair.turning.position.set(...SEAT); chair.turning.userData.chair = true
-  const rest = buildRest(contact); rest.left.visible = false
+  const rest = buildRest(contact); rest.left.visible = false; await turn()
   object.add(parts.build(), shell.cut, ...things.map(t => t.object), rest.object, chair.standing, chair.turning)
   const hits = things.flatMap(t => t.hits.map(h => { if (!h.parent) object.add(h); h.userData.thing = t; return h }))
   const top = new THREE.Mesh(new THREE.BoxGeometry(DESK.w, DESK.t, DESK.d)); top.position.y = -DESK.t / 2; top.visible = false; top.userData.blind = true; object.add(top); hits.push(top) // nothing under the desk can be reached through it

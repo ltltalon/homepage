@@ -54,7 +54,7 @@ export const STOPS = [
   { id: 'graffiti', len: 1, time: 1.35, look: [11.65, -4.02, 0.8], w: 5.5, h: 7.3, az: 5, el: 8, fov: 36 },
   { id: 'out', pass: true, len: 1.1, time: 1.6, look: [1.2, 1, 3], az: 0, el: 5, fov: 22 }, // back out of the room, until it is a model on the blue page again, seen straight on like the building that comes next
 ]
-export const TRACK = createTrack(STOPS.map(s => s.len))
+export const TRACK = /* @__PURE__ */ createTrack(STOPS.map(s => s.len))
 export const stopOf = id => STOPS.findIndex(s => s.id === id)
 /** The last thing in the room. */
 export const LAST = STOPS.length - 2

@@ -2,10 +2,11 @@
 // which is also what the product does. The heights are the original's, sample for sample, so nothing is lost up close.
 // Light is worked out per pixel from the heights: slopes, how open each spot lies, and the shadow every ridge throws. That is what makes low light over it look right.
 import * as THREE from 'three'
-import { file as fetched, insist, keeper } from '../lib/keep.js'
+import { file, keeper } from '../lib/keep.js'
 import { compile } from './engine.js'
+import { picture as load } from './picture.js'
+import { turns } from './turns.js'
 
-const file = name => `${import.meta.env.BASE_URL}models/${name}`
 /** Size of the original in millimetres: width, height, how far the relief rises, thickness of the plate under it. */
 export const REAL = { w: 31.012, h: 60, rise: 2.9952, plate: 1 }
 
@@ -13,15 +14,11 @@ export const REAL = { w: 31.012, h: 60, rise: 2.9952, plate: 1 }
 
 const keep = keeper()
 /** The picture on the relief. `relief-far` is the same one, small. */
-export const picture = (name = 'relief') => keep(name, async () => {
-  const t = await insist(() => new THREE.TextureLoader().loadAsync(file(name + '.webp')))
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-  return t
-})
+export const picture = (name = 'relief') => keep(name, () => load(`models/${name}.webp`))
 
 /** The heights, 0–1, bottom row first: { w, h, z }. The file keeps, for each height, only how far it is from what its neighbours suggest. */
 export const heights = () => keep('heights', async () => {
-  const buf = await (await fetched(file('relief.bin'))).arrayBuffer(), [w, h, bits] = new Uint16Array(buf, 4, 3)
+  const buf = await (await file(import.meta.env.BASE_URL + 'models/relief.bin')).arrayBuffer(), [w, h, bits] = new Uint16Array(buf, 4, 3), turn = turns()
   const r = new Uint8Array(await new Response(new Blob([new Uint8Array(buf, 12)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())
   const n = w * h, u = new Uint16Array(n), z = new Float32Array(n), top = 2 ** bits - 1
   for (let y = 0, k = 0; y < h; y++) {
@@ -31,6 +28,7 @@ export const heights = () => keep('heights', async () => {
       u[k] = (C >= hi ? lo : C <= lo ? hi : L + U - C) + ((s >> 1) ^ -(s & 1))
       z[(h - 1 - y) * w + x] = u[k] / top
     }
+    await turn()
   }
   return { w, h, z }
 })
@@ -78,8 +76,8 @@ async function bake(renderer, { w, h, z }) {
 
 /* ---------- the slab ---------- */
 
-/** The front of the slab as a mesh of `nx` × `ny` points, `size` = [width, height, rise], standing on z = 0, and a skirt down to there. */
-export function front({ w, h, z }, [W, H, D], nx, ny) {
+/** The front of the slab as a mesh of `nx` × `ny` points, `size` = [width, height, rise], standing on z = 0, and a skirt down to there. `turn`: see turns.js. */
+export async function front({ w, h, z }, [W, H, D], nx, ny, turn = turns()) {
   const at = (x, y) => { // heights between the samples
     const fx = x * (w - 1), fy = y * (h - 1), i = Math.min(w - 2, fx | 0), j = Math.min(h - 2, fy | 0), a = fx - i, b = fy - j, k = j * w + i
     return (z[k] * (1 - a) + z[k + 1] * a) * (1 - b) + (z[k + w] * (1 - a) + z[k + w + 1] * a) * b
@@ -87,14 +85,15 @@ export function front({ w, h, z }, [W, H, D], nx, ny) {
   const rim = 2 * (nx + ny), n = nx * ny + rim * 2
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uv = new Float32Array(n * 2), idx = new Uint32Array(((nx - 1) * (ny - 1) + rim) * 6)
   let v = 0, f = 0
-  const put = (x, y, up, a, b, c) => { pos.set([(x - 0.5) * W, (y - 0.5) * H, up], v * 3); nor.set([a * 127, b * 127, c * 127], v * 4); uv.set([x, y], v * 2); return v++ }
-  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) put(x / (nx - 1), y / (ny - 1), at(x / (nx - 1), y / (ny - 1)) * D, 0, 0, 1)
-  for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) { const a = y * nx + x, b = a + 1, c = a + nx, d = c + 1; idx.set([a, b, d, a, d, c], f); f += 6 }
+  const put = (x, y, up, a, b, c) => { const i = v * 3, j = v * 4, k = v * 2; pos[i] = (x - 0.5) * W; pos[i + 1] = (y - 0.5) * H; pos[i + 2] = up; nor[j] = a * 127; nor[j + 1] = b * 127; nor[j + 2] = c * 127; uv[k] = x; uv[k + 1] = y; return v++ }
+  const tri = (a, b, c) => { idx[f] = a; idx[f + 1] = b; idx[f + 2] = c; f += 3 }
+  for (let y = 0; y < ny; y++) { for (let x = 0; x < nx; x++) put(x / (nx - 1), y / (ny - 1), at(x / (nx - 1), y / (ny - 1)) * D, 0, 0, 1); await turn() }
+  for (let y = 0; y < ny - 1; y++) { for (let x = 0; x < nx - 1; x++) { const a = y * nx + x, b = a + 1, c = a + nx, d = c + 1; tri(a, b, d); tri(a, d, c) } await turn() }
   const faces = f
   const side = (count, point, a, b) => { // one strip of the skirt
     for (let i = 0; i < count; i++) {
       const [x, y] = point(i / (count - 1)), t = put(x, y, at(x, y) * D, a, b, 0); put(x, y, 0, a, b, 0)
-      if (i) { idx.set([t - 2, t - 1, t + 1, t - 2, t + 1, t], f); f += 6 }
+      if (i) { tri(t - 2, t - 1, t + 1); tri(t - 2, t + 1, t) }
     }
   }
   side(nx, t => [t, 0], 0, -1); side(ny, t => [1, t], 1, 0); side(nx, t => [1 - t, 1], 0, 1); side(ny, t => [0, 1 - t], -1, 0)

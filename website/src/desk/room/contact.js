@@ -2,7 +2,7 @@
 // by looking at the room from many sides, and keeps the answer in one small picture that the materials use as their aoMap.
 // It is done again, a few looks per frame, whenever something has landed; so whatever is put on the desk gets a soft shadow under it.
 import * as THREE from 'three'
-import { clamp } from '../../gl/engine.js'
+import { clamp, scout } from '../../gl/engine.js'
 
 const DEPTH = 1024
 const vertexShader = /* glsl */`
@@ -75,7 +75,7 @@ export function createContact(surfaces, { rays = 128, center = [1.2, 1, 4], radi
   /** Directions spread evenly over the ball, in an order that is already even after the first few. */
   const ray = i => { let f = 0, d = 0.5; for (let k = i + 1; k; k >>= 1) { f += d * (k & 1); d /= 2 } const h = 1 - 2 * f, r = Math.sqrt(1 - h * h), t = i * 2.399963; return v.set(Math.cos(t) * r, h, Math.sin(t) * r) }
 
-  let next = rays, fade = 0, first = true // `fade`: steps left in which the new picture replaces the old one
+  let next = rays, fade = 0, first = true, steps = 14 // `fade`: how many of the `steps` are left in which the new picture replaces the old one
   function look(renderer, scene, i) {
     const d = ray(i)
     eye.position.copy(mid).addScaledVector(d, radius + 5); eye.up.set(0, Math.abs(d.y) > 0.95 ? 0 : 1, Math.abs(d.y) > 0.95 ? 1 : 0); eye.lookAt(mid); eye.updateMatrixWorld()
@@ -85,6 +85,10 @@ export function createContact(surfaces, { rays = 128, center = [1.2, 1, 4], radi
   }
   return shared = {
     texture: shown.texture,
+    /** What everything in the room is drawn with, to see what stands in the way: for `scene.userData.plain`, see `compile`. */
+    solid,
+    /** Asks for its own programs, see `scout`. */
+    ask(renderer, programs) { const r = scout(renderer, programs); r.render(a); r.render(b) },
     /** Second set of texture coordinates for a piece of a surface; anything else gets a spot that is fully lit. */
     uv(geometry, name) {
       const s = by[name], p = geometry.attributes.position, out = new Float32Array(p.count * 2)
@@ -96,8 +100,8 @@ export function createContact(surfaces, { rays = 128, center = [1.2, 1, 4], radi
       geometry.setAttribute('uv1', new THREE.BufferAttribute(out, 2))
       return geometry
     },
-    /** Something has landed: look again. */
-    renew() { next = 0; fade = 0 },
+    /** Something has landed: look again. `now`: the old picture is not to be seen, and the new one can take its place at once. */
+    renew(now = false) { next = 0; fade = 0; steps = now ? 1 : 14 },
     get busy() { return next < rays || fade > 0 },
     /** A few looks at the scene. `hide`: things that move about on their own and should not leave a mark; whatever has `userData.unmarked` says so itself. `keep`: things that count even if they are out of sight just now. */
     step(renderer, scene, looks = 4, hide = [], keep = []) {
@@ -115,7 +119,7 @@ export function createContact(surfaces, { rays = 128, center = [1.2, 1, 4], radi
         for (let i = 0; i < looks && next < rays; i++) look(renderer, scene, next++)
         for (const o of back) o.visible = true
         for (const o of off) o.visible = false
-        if (next >= rays) fade = 14
+        if (next >= rays) fade = steps
       } else {
         show.uniforms.part.value = 1 / fade--
         renderer.setRenderTarget(shown); renderer.render(b, flat)

@@ -16,8 +16,9 @@ const key = (a, b) => [a, b].map(p => p.map(v => Math.round(v * 200)).join()).so
  * Every unit: { n, poly, x, z, h, low, along, about, turns, sides }. `h`: how high it is, `low`: how high it is open underneath. `n` counts from 1, 0 is what never moves.
  * `turns`: it stands at 45 degrees to its block, as nearly all do. The few that do not are the ones in the corners. `about`: the point it turns round.
  * `sides`, seen from outside: { left, right, long, dir, face, next, edge, shows }. `next`: the unit behind that side, `edge`: the roof ends here and there is something to see below it, `shows`: from where to where the wall is in the open.
+ * `turn`: see gl/turns.js.
  */
-export function survey() {
+export async function survey(turn) {
   const list = units().map((u, i) => {
     const poly = u.poly.map(p => at(...p)), [x, z] = middle(poly), a = u.run * Math.PI / 180, along = [Math.cos(a), Math.sin(a)]
     const [dx, dz] = [poly[1][0] - poly[0][0], poly[1][1] - poly[0][1]], slant = Math.abs(dx * along[0] + dz * along[1]) / Math.hypot(dx, dz)
@@ -39,7 +40,7 @@ export function survey() {
       if (v.low > u.low) s.shows.push([u.low, Math.min(v.low, u.h)])
     }
   }
-  return { list, ...heights(list) }
+  return { list, ...await heights(list, turn) }
 }
 
 /* ---------- how open it lies ---------- */
@@ -47,12 +48,13 @@ export function survey() {
 const CELL = 0.06, W = 520, D = 320
 const AROUND = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6 + 0.13), Math.sin(i * Math.PI / 6 + 0.13)]), OUT = [0.09, 0.2, 0.36, 0.6, 0.95, 1.5, 2.4, 3.8]
 
-function heights(list) {
+async function heights(list, turn) {
   const map = new Float32Array(W * D)
   const inside = (poly, x, z) => { let odd = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [ax, az] = poly[i], [bx, bz] = poly[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd } return odd }
   for (const u of list) {
     const xs = u.poly.map(p => p[0]), zs = u.poly.map(p => p[1]), to = (v, n) => Math.floor(v / CELL + n / 2)
     for (let j = to(Math.min(...zs), D); j <= to(Math.max(...zs), D); j++) for (let i = to(Math.min(...xs), W); i <= to(Math.max(...xs), W); i++) if (inside(u.poly, (i + 0.5 - W / 2) * CELL, (j + 0.5 - D / 2) * CELL)) map[j * W + i] = u.h
+    await turn()
   }
   const tall = (x, z) => { const i = Math.floor(x / CELL + W / 2), j = Math.floor(z / CELL + D / 2); return i < 0 || j < 0 || i >= W || j >= D ? 0 : map[j * W + i] }
   /** How much light from the sky reaches a point, 0–1: a roof or the ground, or a wall that faces `face`. In every direction it looks for whatever stands highest against the sky. */

@@ -14,7 +14,7 @@ export const buildRelief = () => async ({ renderer, env, stage }) => {
   light.updateMatrixWorld()
 
   const [grid, map] = await Promise.all([heights(), picture()]), tex = await surface(renderer, grid), few = matchMedia('(pointer: coarse)').matches
-  const skin = front(grid, [W, H, RISE], few ? 133 : 265, few ? 256 : 512), box = new THREE.BoxGeometry(W, H, 1).translate(0, 0, 0.5)
+  const skin = await front(grid, [W, H, RISE], few ? 133 : 265, few ? 256 : 512), box = new THREE.BoxGeometry(W, H, 1).translate(0, 0, 0.5)
   box.setIndex([...box.index.array].filter((_, i) => i < 24 || i >= 30)) // no front: that is where the relief sits
   const uFlat = { value: 1 }, made = [skin, box]
   const make = plaster => {

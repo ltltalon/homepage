@@ -27,15 +27,16 @@ function wrap(list) {
 
 const OUT = 0.6, IN = 0.05 // how far the trolley handle is out: standing in the room, and when the camera comes to look at the case
 
-export default async ({ calm }) => {
-  const kase = buildCase({ pull: OUT, plain: true }), { object, body, hit } = kase
-  const skin = vinyl(await pictures(true)), stickers = new THREE.Mesh(wrap(stuck.list), skin.material)
+export default async ({ renderer, calm, turn }) => {
+  const kase = await buildCase({ pull: OUT, plain: true, turn }), { object, body, hit } = kase
+  const skin = vinyl(await pictures(true)); await turn()
+  const stickers = new THREE.Mesh(wrap(stuck.list), skin.material); await turn()
   stickers.receiveShadow = true; body.add(stickers)
   let shown = stuck.version, yaw = 0, spin = 0, last = 0, fingers = 0
   return {
     object, hit,
     /** Sharper print for the close look. */
-    async detail() { skin.material.map = (await pictures()).map },
+    async detail() { const { map } = await pictures(); await turn(); renderer.initTexture(map); skin.material.map = map },
     press(hit, st) { last = st.drag.x; spin = 0; fingers++; return true },
     release() { fingers = 0 },
     tap: () => fingers > 1, // one that comes down while another is turning the case does not open the page

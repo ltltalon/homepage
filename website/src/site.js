@@ -1,7 +1,8 @@
 // Puts the parts of the home page together: one engine, one scroll, one loop.
-import '@fontsource-variable/noto-sans-sc/wght.css'
+import './styles/noto.css'
 import './styles/base.css'
 import './styles/desk.css'
+import './styles/opening.css'
 import './styles/work.css'
 import './styles/hall.css'
 import './styles/cards.css'

@@ -29,7 +29,7 @@ function shrubs(detail) {
   })
 }
 
-export function greens({ list, open }, rails, fine) {
+export async function greens({ list, open }, rails, fine, turn) {
   const m = sheet(true), many = shrubs(fine ? 1 : 0), small = shrubs(0), r = dice(411)
   /** A shrub on the point `at`, `size` wide and `high` tall, longer along `way`. `late`: when its turn comes, 0–1, among all on this unit. */
   function shrub(at, size, high, tone, light, unit, way = null, late = r(0.01, 1), kinds = many) {
@@ -92,6 +92,7 @@ export function greens({ list, open }, rails, fine) {
         return { p: [x, y, z], from: [fx, top - 0.03, fz], tone: times(colour, rim ? 0.62 : r(0.8, 1.3)), light: 0.4 + 0.6 * open(mx, Math.min(y, u.h - 0.02), mz, s.face) }
       }, u.n, r(0.2, 0.8))
     }
+    await turn()
   }
   if (fine) for (const { u, at, a, b, y, out, deep } of rails) { // flower boxes, on balconies and in loggias
     if (r() < 0.3) continue

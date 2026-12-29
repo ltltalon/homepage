@@ -20,8 +20,8 @@ function rows(y0, y1) {
   return list
 }
 
-/** `fine`: with everything that can be seen from nearby. `flat`: how high the block is before it grows, so that the low units reach the ground there too. */
-export function house({ list, open }, flat, fine) {
+/** `fine`: with everything that can be seen from nearby. `flat`: how high the block is before it grows, so that the low units reach the ground there too. `turn`: see gl/turns.js. */
+export async function house({ list, open }, flat, fine, turn) {
   const m = sheet(), glass = sheet(), rails = [] // rails: where a flower box could stand
   for (const u of list) {
     const r = dice(u.n * 131 + 7), top = u.h + COPING, foot = Math.min(0, u.h - flat) - 0.6
@@ -72,6 +72,7 @@ export function house({ list, open }, flat, fine) {
       m.flat(u.poly, u.low, CARD, 0.5, u.n, 0, true)
       for (const p of u.poly) column(m, u, p)
     }
+    await turn()
   }
   return { mesh: m, glass, rails }
 }

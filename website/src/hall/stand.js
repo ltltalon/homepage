@@ -122,7 +122,7 @@ function shades(tops) {
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   }))
   m.renderOrder = -1; m.raycast = () => {}
-  m.onBeforeRender = () => { const { turn, full } = m.material.uniforms; tops.forEach((t, i) => { turn.value[i] = t.parent.rotation.y; full.value[i] = +!!t.children.length }); m.material.uniformsNeedUpdate = true }
+  m.onBeforeRender = () => { const { turn, full } = m.material.uniforms; tops.forEach((t, i) => { turn.value[i] = t.parent.rotation.y; full.value[i] = +t.children.some(c => c.visible) }); m.material.uniformsNeedUpdate = true }
   return m
 }
 

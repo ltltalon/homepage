@@ -3,8 +3,8 @@
 // And every storey has one lamp, at the upper left and 30 degrees off the plumb line, as over any showcase in a museum: that gives the shadows. Upstairs it is the skylights, downstairs the spots.
 // White card on a stand should come out with its top the brightest, just short of white, its front at about 85 % of that and its sides at about 70 %, in every room, the black one included.
 import * as THREE from 'three'
-import { clamp, damp, ease, lerp, span } from '../gl/engine.js'
-import { LOW, PHONE, is } from '../lib/screen.js'
+import { clamp, damp, ease, lerp, mirror, ready, shade, span } from '../gl/engine.js'
+import { HANDHELD, LOW, PHONE, is } from '../lib/screen.js'
 import { BUILT, OUT, ROOM, ROOMS } from './layout.js'
 import { probes } from './building/probes.js'
 
@@ -16,9 +16,7 @@ function surroundings(renderer) {
   box.position.y = 4; s.add(box)
   for (const z of [-12, -4, 4, 12]) face(46, 1.6, 9, [0, 16.5, z], [0, 0, z]) // the rows of lights
   face(12, 9, 2.6, [-14, 6, 21.5], [-14, 6, 0]); face(7, 9, 1.6, [15, 6, 21.5], [15, 6, 0]) // where the visitors come in
-  const gen = new THREE.PMREMGenerator(renderer), map = gen.fromScene(s, 0.02).texture
-  gen.dispose()
-  return map
+  return mirror(renderer, s, 0.02)
 }
 
 /**
@@ -28,7 +26,7 @@ function surroundings(renderer) {
 function lamp(floor, color, from, small) {
   const light = new THREE.DirectionalLight(color, 1), { shadow } = light, eye = shadow.camera
   const way = new THREE.Vector3(...from).normalize(), up = new THREE.Vector3().crossVectors(way, new THREE.Vector3(1, 0, 0)).normalize(), right = new THREE.Vector3().crossVectors(up, way)
-  light.castShadow = true; shadow.autoUpdate = false; shadow.mapSize.set(small ? 2048 : 4096, small ? 1024 : 2048); shadow.normalBias = 0.07; shadow.bias = -0.0005; eye.up.copy(up)
+  shade(light, small ? 2048 : 4096, small ? 1024 : 2048); shadow.autoUpdate = false; shadow.normalBias = 0.07; shadow.bias = -0.0005; eye.up.copy(up)
   const corner = [0, ROOM.h].flatMap(y => [-ROOM.d / 2 - 1, ROOM.d / 2 + 1].map(z => (floor + y) * up.y + z * up.z)), low = Math.min(...corner), high = Math.max(...corner), tall = (high - low) / 2
   const top = floor + ROOM.h + BUILT.slab / 2, deep = ROOM.h + BUILT.slab
   eye.updateProjectionMatrix = function () {
@@ -55,9 +53,10 @@ function lamp(floor, color, from, small) {
   }
 }
 
-export function lights(scene, env, renderer) {
-  scene.environment = renderer ? surroundings(renderer) : env; scene.environmentIntensity = 0.16
-  const small = is(PHONE) || is(LOW), grid = probes()
+/** `turn`: see gl/turns.js. */
+export async function lights(scene, renderer, turn) {
+  const around = surroundings(renderer); scene.environment = around.texture; scene.environmentIntensity = 0.16; await turn()
+  const small = !HANDHELD && (is(PHONE) || is(LOW)), grid = await probes(turn) // a small window; on a phone the maps are half as large anyway
   const sky = lamp(ROOM.h + BUILT.slab, 0xfffaf2, [-0.36, 0.84, 0.44], small), spots = lamp(0, 0xfff1de, [-0.3, 0.84, 0.46], small)
   scene.add(grid, ...[sky, spots].flatMap(l => [l.light, l.light.target]))
   let room = ROOMS[0], lit = 0
@@ -78,5 +77,6 @@ export function lights(scene, env, renderer) {
     },
   }
   kit.update({})
+  await ready(renderer, around.programs, turn); scene.environment = around.make(); await turn()
   return kit
 }

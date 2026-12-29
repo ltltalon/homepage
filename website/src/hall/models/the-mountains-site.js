@@ -67,8 +67,8 @@ export function site({ list }, ground, lawns) {
 const name = (x, z) => Math.round(x * 20) + ' ' + Math.round(z * 20)
 
 /** A picture of how open the ground lies, for the shader: one number for every tenth of a unit or so. */
-export function shadeOfGround({ open }, w = 200, h = 120) {
+export async function shadeOfGround({ open }, turn, w = 200, h = 120) {
   const data = new Uint8Array(w * h)
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) data[j * w + i] = 255 * (0.2 + 0.8 * open((i + 0.5) / w * 30 - 15, 0.02, (j + 0.5) / h * 18 - 9))
+  for (let j = 0; j < h; j++) { for (let i = 0; i < w; i++) data[j * w + i] = 255 * (0.2 + 0.8 * open((i + 0.5) / w * 30 - 15, 0.02, (j + 0.5) / h * 18 - 9)); await turn() }
   return { data, w, h }
 }

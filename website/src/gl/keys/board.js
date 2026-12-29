@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, damp, lerp, model } from '../engine.js'
+import { turns } from '../turns.js'
 import { coat, coated, outline, skin, tube, unpack } from './shapes.js'
 
 export const U = 19.05 // from one key to the next
@@ -148,7 +149,7 @@ function cable(near, colors, { plug: x0, coil: [from, to], tail }) {
 
 /**
  * `colors`: see SAGE. `way`: where its cable goes, see `cable`; none without it. `without`: a key that is left out, but moves like the others.
- * back: { object, keys, level(name), show(name), pick(ray), take(ray, x), slide(ray, x), drop(), aim(ray), step(dt) }
+ * back: { object, keys, level(name, { turn }), show(name), pick(ray), take(ray, x), slide(ray, x), drop(), aim(ray), step(dt) }
  */
 export async function createBoard({ colors = SAGE, way = null, crew = CREW, without = null } = {}) {
   const object = new THREE.Group(), frame = new THREE.Group(), material = coated({ map: await legends(colors.ink) })
@@ -167,32 +168,43 @@ export async function createBoard({ colors = SAGE, way = null, crew = CREW, with
   const byCode = new Map(keys.map(k => [k.code, k])), stars = keys.filter(k => k.who)
   const dial = { rest: new THREE.Matrix4().multiplyMatrices(frame.matrix, new THREE.Matrix4().makeTranslation(KNOB.x, 0, KNOB.z)), a: 0, goal: 0, awake: 2 }
 
-  /** Builds the board in one of two finenesses: 'far' or 'near'. */
-  async function level(name) {
-    const near = name === 'near', file = (await model('keys/' + name)).scene
-    file.updateMatrixWorld(true)
+  /** Everything but the six: the other caps, the knob, the case and its cable. */
+  async function plain(near, turn) {
     const parts = []
     for (const k of keys) {
-      if (k.code === without) continue
-      if (k.who) for (const part of ['base', 'head']) {
-        const node = file.getObjectByName(`${k.who}-${part}`), g = unpack(node.getObjectByProperty('isMesh', true), file, ['position', 'normal', 'color']), col = g.attributes.color, pos = g.attributes.position
-        g.setAttribute('_mr', new THREE.Float32BufferAttribute(Array.from({ length: pos.count * 2 }, (_, i) => (i % 2 ? 0.58 : 0)), 2))
-        if (part === 'base') for (let i = 0; i < pos.count; i++) { const s = lerp(0.45, 1, clamp(pos.getY(i) / 5)); col.setXYZ(i, col.getX(i) * s, col.getY(i) * s, col.getZ(i) * s) }
-        parts.push({ g: print(g), k, part })
-      } else {
-        const g = cap(k, near), color = new THREE.Color(k.code === 'Enter' ? colors.accent : /^(Key|Digit|Minus|Equal|Bracket|Semi|Quote|Comma|Period|Slash|Space|F([789]|1.))/.test(k.code) ? colors.cap : colors.mod), col = g.attributes.color
-        for (let i = 0; i < col.count; i++) col.setXYZ(i, col.getX(i) * color.r, col.getY(i) * color.g, col.getZ(i) * color.b)
-        parts.push({ g: print(g, k), k, part: 'cap' })
-      }
+      if (k.who || k.code === without) continue
+      const g = cap(k, near), color = new THREE.Color(k.code === 'Enter' ? colors.accent : /^(Key|Digit|Minus|Equal|Bracket|Semi|Quote|Comma|Period|Slash|Space|F([789]|1.))/.test(k.code) ? colors.cap : colors.mod), col = g.attributes.color
+      for (let i = 0; i < col.count; i++) col.setXYZ(i, col.getX(i) * color.r, col.getY(i) * color.g, col.getZ(i) * color.b)
+      parts.push({ g: print(g, k), k, part: 'cap' }); await turn()
     }
-    parts.push({ g: print(knob(near, colors)), k: dial, part: 'knob' })
-    const still = shell(near, colors).map(g => g.applyMatrix4(frame.matrix))
-    if (way) still.push(...cable(near, colors, way))
-    parts.push({ g: print(mergeGeometries(still)), k: null })
+    parts.push({ g: print(knob(near, colors)), k: dial, part: 'knob' }); await turn()
+    const still = shell(near, colors).map(g => g.applyMatrix4(frame.matrix)); await turn()
+    if (way) { still.push(...cable(near, colors, way)); await turn() }
+    parts.push({ g: print(mergeGeometries(still)), k: null }); await turn()
+    return parts
+  }
+  async function six(name, turn) {
+    const file = (await model('keys/' + name)).scene, parts = []
+    file.updateMatrixWorld(true)
+    for (const k of stars) if (k.code !== without) for (const part of ['base', 'head']) {
+      const node = file.getObjectByName(`${k.who}-${part}`), g = unpack(node.getObjectByProperty('isMesh', true), file, ['position', 'normal', 'color']), col = g.attributes.color, pos = g.attributes.position, mr = new Float32Array(pos.count * 2)
+      for (let i = 0; i < pos.count; i++) mr[i * 2 + 1] = 0.58
+      g.setAttribute('_mr', new THREE.BufferAttribute(mr, 2))
+      if (part === 'base') for (let i = 0; i < pos.count; i++) { const s = lerp(0.45, 1, clamp(pos.getY(i) / 5)); col.setXYZ(i, col.getX(i) * s, col.getY(i) * s, col.getZ(i) * s) }
+      parts.push({ g: print(g), k, part }); await turn()
+    }
+    return parts
+  }
 
+  let spare = null // what 'bare' and 'far' have in common
+  /** Builds the board: 'far' or 'near', which are two finenesses, or 'bare', which is 'far' before the six are there. `turn`: see gl/turns.js. */
+  async function level(name, { turn = turns() } = {}) {
+    const near = name === 'near', bare = name === 'bare', parts = [...(near ? await plain(true, turn) : await (spare ??= plain(false, turn))), ...(bare ? [] : await six(name, turn))]
+    if (!near && !bare) spare = null
     const mesh = new THREE.BatchedMesh(parts.length, parts.reduce((s, p) => s + p.g.attributes.position.count, 0), parts.reduce((s, p) => s + p.g.index.count, 0), material)
     mesh.perObjectFrustumCulled = mesh.sortObjects = false; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false
-    for (const p of parts) p.i = mesh.addInstance(mesh.addGeometry(p.g))
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 400) // or three would measure every key for the first picture
+    for (const p of parts) { p.i = mesh.addInstance(mesh.addGeometry(p.g)); await turn() }
     levels[name] = { mesh, parts: parts.map(({ i, k, part }) => ({ i, k, part })) }
     mesh.visible = false; object.add(mesh)
     if (!shown) show(name); else place(levels[name], true)
@@ -215,6 +227,7 @@ export async function createBoard({ colors = SAGE, way = null, crew = CREW, with
     if (!levels[name] || shown === name) return
     for (const [n, l] of Object.entries(levels)) l.mesh.visible = n === name
     shown = name; place(levels[name], true)
+    if (name !== 'bare' && levels.bare) { object.remove(levels.bare.mesh); levels.bare.mesh.dispose(); delete levels.bare }
   }
 
   /* what is under the pointer */

@@ -2,7 +2,8 @@
 // Every place on the way is a function of the scroll position alone, so it plays backwards just as well.
 import * as THREE from 'three'
 import { clamp, ease, lerp, span } from '../gl/engine.js'
-import { UP, V, away, besides, curve, rad, settle, within, zoom } from '../gl/framing.js'
+import { UP, V, away, besides, curve, placed, rad, settle, within, zoom } from '../gl/framing.js'
+import { front } from './front.js'
 import { LAST, PLACE, STOPS } from './layout.js'
 import { CORNERS, RIDGE, RIM, slim } from './room/plan.js'
 
@@ -14,15 +15,7 @@ export const inside = u => u >= BLINK && u < LAST + 0.05
 
 /* ---------- framing ---------- */
 
-/** The parts of the screen the model can have, in px: beside the opening words, standing on the lower edge, or between the big name and the words. `name`: where the name ends, `words`: how much the words take from below. */
-function stages({ w, h, portrait }, [name, words]) {
-  const between = { x0: w * 0.012, x1: w * 0.988, y0: name * 0.86 + 11, y1: h - words - 6 }
-  return portrait ? [between] : [{ x0: Math.max(w * 0.18, 290), x1: w - Math.max(w * 0.1, 40), y0: h * 0.2, y1: h - 12, low: true }, between]
-}
-
 const p4 = new THREE.PerspectiveCamera(), v = V()
-/** Of two parts of the screen, the one that shows the model larger. */
-const whole = (stop, st, card) => stages(st, card).map(box => within(box, stop, st, CORNERS)).reduce((a, b) => (b.d < a.d ? b : a))
 
 /**
  * What Talon sees. The view is wide; an upright screen has to step back to keep the desk in the picture.
@@ -49,7 +42,7 @@ function clear(p, st, foot) {
 
 /**
  * Where the camera is at one stop, for the current screen. The thing to look at gets the space beside the card or the space above it, whichever shows it larger.
- * `st.card(id)`: [width, height] of the card with its margins, in px. At the first two stops the numbers are others: `stages`, `seat`.
+ * `st.card(id)`: [width, height] of the card with its margins, in px. At the first two stops the numbers are others: front.js, `seat`.
  */
 const poses = new Map()
 export function pose(stop, st) {
@@ -58,7 +51,7 @@ export function pose(stop, st) {
   return poses.get(key)
 }
 function work(stop, st, card) {
-  if (stop.id === 'intro') return whole(stop, st, card)
+  if (stop.id === 'intro') return placed(stop, front(st, card))
   // the whole model, in the middle: on an upright screen it is as wide as that and about nine tenths as high
   const room = (m, y0, y1) => within({ x0: st.w * m, x1: st.w * (1 - m), y0: Math.max(y0, st.h / 2 - st.w * (0.5 - m) * 0.9), y1 }, stop, st, CORNERS)
   if (stop.id === 'out') return room(st.portrait ? 0.04 : 0.12, st.h * 0.14, st.h * 0.86)

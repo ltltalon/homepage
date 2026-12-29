@@ -3,7 +3,7 @@
 // and what is always hidden comes to light, the tracks and the street between the columns. Meanwhile a train leaves and the next one takes its place.
 import * as THREE from 'three'
 import { spring } from '../../desk/craft.js'
-import { board, pair, shade, trees } from './shelf.js'
+import { board, meshes, pair, shade, trees } from './shelf.js'
 import { chart, dye, tufts, twice } from './sihui-tracks-mix.js'
 import { createThreads, fittings, railway } from './sihui-tracks-many.js'
 import { SHRUBS, STREET, TREES, UP, Y } from './sihui-tracks-plan.js'
@@ -12,22 +12,22 @@ import { createTrain } from './sihui-tracks-train.js'
 
 const GREENS = ['#93a06c', '#84925d', '#a3ad7e', '#7a8753'], LAWN = '#a3a878'
 
-export default async ({ room, calm }) => {
-  const object = new THREE.Group(), open = { value: 0 }, up = { deck: 0, net: 0 }, train = createTrain(), runners = createRunners(calm), threads = createThreads(room.c), wood = new THREE.Group(), street = new THREE.Group()
+export default async ctx => {
+  const { room, calm, turn, bring } = ctx, object = new THREE.Group(), open = { value: 0 }, up = { deck: 0, net: 0 }, train = createTrain(), runners = await turn().then(() => createRunners(calm)), threads = createThreads(room.c), wood = new THREE.Group(), street = new THREE.Group()
   const deck = spring(0.62, 0.8), net = spring(0.74, 0.86), nod = spring(0.95, 0.3) // `nod`: the deck comes off its columns for a moment and lands again
 
   async function dress(next, fine) {
     const ao = await shade(fine ? 'sihui-tracks' : 'sihui-tracks-far'), one = (name, more) => twice(name, open, { ao, ...more }), mix = one('card', { color: '#ffffff', shaded: true }), at = {}
-    next.traverse(o => { if (o.isMesh) at[o.name] = o })
-    for (const o of Object.values(at)) if (o.material.name === 'mix') dye(o, { accent: room.c, moss: LAWN })
+    for (const o of meshes(next)) { at[o.name] = o; if (o.material.name === 'mix') { dye(o, { accent: room.c, moss: LAWN }); await turn() } }
     next.updateMatrixWorld(true)
     const add = (geometry, to) => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ name: 'mix' })); to.add(m) }
-    const ground = chart(real(at['still-grey'] ?? at['still-mix']), Y.ground), bed = chart(real(at['still-mix']), Y.ground + 0.02)
-    add(railway(ground, bed, fine), next)
-    if (fine) add(fittings(), next.getObjectByName('deck'))
+    const ground = chart(real(at['still-grey'] ?? at['still-mix']), Y.ground); await turn()
+    const bed = chart(real(at['still-mix']), Y.ground + 0.02); await turn()
+    add(await railway(ground, bed, fine, turn), next)
+    if (fine) add(await fittings(turn), next.getObjectByName('deck'))
     return { also: { mix, grey: one('grey'), bass: one('bass'), moss: one('moss', { color: LAWN }) } }
   }
-  const { object: built, part, detail } = await pair('sihui-tracks', room, dress)
+  const { object: built, part, detail } = await pair('sihui-tracks', ctx, dress)
   /** `y`: what they stand on. Shrubs are trees sunk into the ground up to their crowns. */
   const plant = (list, y, more) => trees(list.map(([x, z, h]) => [x, y, z, h]), { color: GREENS, seed: 5, ...more })
   const all = fine => [plant(TREES, Y.top + 0.12, { fine }), plant(SHRUBS, Y.top + 0.06, { seed: 8, wide: 1.5 })]
@@ -56,8 +56,11 @@ export default async ({ room, calm }) => {
   return {
     object, hit,
     async detail() {
-      await detail(); runners.object.visible = true; wood.clear(); street.clear(); place()
-      wood.add(...all(true)); street.add(plant(STREET, Y.ground, { seed: 3, fine: true }))
+      const { children: [above, below] } = await detail(async () => {
+        for (const o of [runners.object, threads.object]) if (!o.visible) await bring(o)
+        return new THREE.Group().add(new THREE.Group().add(...all(true)), plant(STREET, Y.ground, { seed: 3, fine: true }))
+      })
+      runners.object.visible = true; wood.clear(); street.clear(); place(); wood.add(above); street.add(below)
     },
     tap() { go(!opened); return true },
     update(st) {

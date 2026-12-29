@@ -1,5 +1,6 @@
 // The six projects between the room and the exhibition, as behaviour: where they stop, what their stages are told, and which of those are made ready or put to rest.
 import { calm, clamp } from '../gl/engine.js'
+import { idle } from '../gl/turns.js'
 import { createDeck } from './deck.js'
 import { SHOWS, staged } from './stage.js'
 
@@ -44,7 +45,7 @@ export function createWork({ engine, steps, sub }) {
    * Each of them stops the page for a moment. That happens while it stands still and the show is over, and only what the very next gesture will need does not wait.
    */
   function prepare(u) {
-    if (screens.some(s => s.stage.loading)) return
+    if (!idle() || screens.some(s => s.stage.loading)) return
     const busy = steps.moving || screens.some(s => !s.now.d && s.now.t < s.over), far = s => (screens.indexOf(s) - u) * way, late = s => Math.abs(far(s) - 0.3)
     const gone = !busy && screens.find(s => s.stage.view && (far(s) < -FAR[0] || far(s) > FAR[1]))
     if (gone) { engine.rest(gone.stage); gone.warm = null; return }

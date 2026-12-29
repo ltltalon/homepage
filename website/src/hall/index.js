@@ -16,6 +16,13 @@ const inkAt = (u, upright) => {
   return (room.up && !upright) || parseInt(room.i.slice(1, 3), 16) < 128 ? 'dark' : 'light'
 }
 
+/** How fast the line is, in KB a second, as far as the larger files can tell that are here already: what they weigh, by the time in which any of them was on its way. */
+function line() {
+  let kb = 0, time = 0, end = 0
+  for (const { transferSize: size, startTime, responseEnd } of performance.getEntriesByType('resource')) if (size > 5e4) { kb += size / 1000; time += Math.max(0, responseEnd - Math.max(end, startTime)) / 1000; end = Math.max(end, responseEnd) }
+  return kb ? kb / time : Infinity
+}
+
 /** `site`: { engine, steps, sub, lang(), only? }. Without 3D there is no exhibition, only the drawings that come after it. */
 export function createHall(site) {
   const { engine, steps, sub } = site
@@ -27,9 +34,11 @@ export function createHall(site) {
 
   const sizes = {}
   const page = {
-    only: site.only, diving: false,
+    only: site.only, diving: false, away: true, // `away`: none of it is in the picture
     /** The room the words of a stop take from the picture, in px; for the whole building, how it is composed: flight.js. */
     card: id => sizes[id],
+    /** At which stop the page is, or is going to be. */
+    at: () => Math.max(0, STOPS.findIndex(s => s.id === steps.at)),
     go: id => steps.go(id),
     open: id => sub.open(id),
     onHover(room, any) {
@@ -39,14 +48,14 @@ export function createHall(site) {
     /** The model of a room did not come, or has come after all. */
     missing: (room, on) => section.querySelector(`[data-stop="hall-${room.id}"]`).classList.toggle('is-bare', on),
   }
-  const stage = engine.add({ section, canvas: section.querySelector('.gl'), build: async ctx => (await insist(() => import('./scene.js'))).buildHall(page)(ctx), preload: 4 }) // the rooms are far down the page: what draws them comes later
+  const stage = engine.add({ section, canvas: section.querySelector('.gl'), build: async ctx => (await insist(() => import('./scene.js'))).buildHall(page)(ctx), preload: 4, lit: true }) // the rooms are far down the page: what draws them comes later
 
   // It takes a moment to make. So that happens while the visitor looks at something and the page stands still, and not when the camera is already on its way here.
-  // First everything in the first picture has to be there. On a slow line that takes long, and then the exhibition waits until the visitor has set off: whoever only looks in does not pay for it.
+  // First everything in the first picture has to be there. On a slow line the exhibition waits until the visitor has set off as well: whoever only looks in does not pay for it.
   let quiet = navigator.connection?.saveData ? -Infinity : 0, seen = 0, slow = null
   function prepare(y, dt) {
     const ready = engine.stages.some(s => s.view) && !engine.stages.some(s => s.loading || s.view?.busy)
-    if (ready) slow ??= performance.now() > 7000
+    if (ready) slow ??= line() < 600
     quiet = y === seen && ready && !(slow && y < vh / 2) ? quiet + dt : Math.min(quiet, 0); seen = y
     if (quiet > 2) engine.ensure(stage)
   }
@@ -73,7 +82,7 @@ export function createHall(site) {
     stops: () => STOPS.map((s, i) => ({ id: s.id, y: top + TRACK.at[i] * vh, time: s.time })),
     frame(y, dt) {
       if (!stage.view && !stage.loading) prepare(y, dt)
-      const at = TRACK.read((y - top) / (TRACK.total * vh)).u, now = calm ? Math.round(at) : at, step = Math.abs(now - u), out = y < top - vh * 0.06 || y > top + (TRACK.total + 0.06) * vh
+      const at = TRACK.read((y - top) / (TRACK.total * vh)).u, now = calm ? Math.round(at) : at, step = Math.abs(now - u), out = page.away = y < top - vh * 0.06 || y > top + (TRACK.total + 0.06) * vh
       const was = fast
       fast = step < 1 && step / Math.max(dt, 0.004) > 1.7 // on the way to somewhere further off: no card comes up for what it only passes
       ink.frame(step < 0.004, u > 0.9 && !out && !upright, dt)

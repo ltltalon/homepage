@@ -137,7 +137,7 @@ function find(legs, u, leave, to) {
  * `cabin`: how high the floor of the lift is.
  */
 export async function createRobot(ctx) {
-  startWalls(ctx)
+  await startWalls(ctx)
   const object = new THREE.Group(), robot = await buildRobot(ctx), now = {}, next = {}
   robot.object.scale.setScalar(SIZE); robot.seat.scale.setScalar(1 / SIZE)
   const under = softDark(1); under.put(0, { x: 0, y: 0, z: 0, w: 5.2, d: 8, dark: 0.58, soft: 1.2 }); object.add(robot.object, under.mesh)
@@ -160,6 +160,7 @@ export async function createRobot(ctx) {
     }), st.portrait)
     return true
   }
+  await ctx.turn(); lay(ctx.first)
   const api = {
     object, hit: robot.hit, seat: robot.seat, parked: 0, cabin: ROOMS[0].at[1],
     /** Where it is at any other time: { x, y, z, turn, parked }. */

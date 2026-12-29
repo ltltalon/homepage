@@ -36,18 +36,19 @@ const GUESTS = [
   { who: 'walker', at: [OUT.right + 12.4, 0, 12], turn: 0, face: CHALK },
 ]
 
-/** Back: `object`, everybody; `hit`, what the pointer can touch, one box for each; `update(st)`, every frame, true when somebody who casts a shadow has moved; `tap(hit, st)`, a click on one of them. */
-export async function buildPeople() {
-  const object = new THREE.Group(), all = { at: [], normal: [], color: [], rough: [], index: [] }, hit = []
-  const people = GUESTS.map((g, n) => {
+/** `turn`: see gl/turns.js. Back: `object`, everybody; `hit`, what the pointer can touch, one box for each; `update(st)`, every frame, true when somebody who casts a shadow has moved; `tap(hit, st)`, a click on one of them. */
+export async function buildPeople({ turn }) {
+  const object = new THREE.Group(), all = { at: [], normal: [], color: [], rough: [], index: [] }, hit = [], people = []
+  for (const [n, g] of GUESTS.entries()) {
     const r = ROOMS[g.room], face = g.face ?? r?.i ?? INK, dark = new THREE.Color(face).getHSL({}).l < 0.4, edge = dark ? 0x5b4636 : 0xb98d63
     const cut = cutOut(g.who, { face, edge, foot: face, feet: g.feet, flip: g.flip }), first = all.at.length / 3
     for (const k of ['at', 'normal', 'color', 'rough']) for (const v of cut[k]) all[k].push(v)
     for (const i of cut.index) all.index.push(first + i)
     const [x0, , x1, y1] = cut.box, box = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1, 1.6).translate((x0 + x1) / 2, y1 / 2, 0)); box.visible = false; box.userData.who = n
     object.add(box); hit.push(box)
-    return { ...g, r, cut, box, first, count: cut.at.length / 3, tilt: 0, v: 0, slide: spring(2.4, 0.62), awake: true, turn: g.turn * DEG, place: new THREE.Vector3() }
-  })
+    people.push({ ...g, r, cut, box, first, count: cut.at.length / 3, tilt: 0, v: 0, slide: spring(2.4, 0.62), awake: true, turn: g.turn * DEG, place: new THREE.Vector3() })
+    await turn()
+  }
   const g = new THREE.BufferGeometry(), at = new THREE.Float32BufferAttribute(all.at, 3), normal = new THREE.Float32BufferAttribute(all.normal, 3)
   g.setAttribute('position', at); g.setAttribute('normal', normal); g.setAttribute('color', new THREE.Float32BufferAttribute(all.color, 3)); g.setAttribute('rough', new THREE.Float32BufferAttribute(all.rough, 1)); g.setIndex(all.index)
   const mesh = new THREE.Mesh(g, painted()), floor = softDark(people.reduce((n, p) => n + p.cut.feet.length, 0))

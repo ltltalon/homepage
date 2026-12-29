@@ -47,10 +47,12 @@ function bands(orders) {
   }
 }
 
-export function createFleet(calm) {
+/** `turn`: see gl/turns.js. */
+export async function createFleet(calm, turn) {
   const object = new THREE.Group(), r = dice(31), ways = HOMES.map(h => lane(h[3])), orders = [], robots = []
   // how far two ways from one gate are the same: robots on both of them are one queue, also round the corner
   const u = {}, w = {}, forks = ways.map((a, i) => ways.map((c, k) => { if (HOMES[i][0] !== HOMES[k][0]) return 0; if (i === k) return 99; let s = 0; while (s < Math.min(a.long, c.long) && (a.at(s, u), c.at(s, w), Math.hypot(u.x - w.x, u.z - w.z) < 0.2)) s += 0.05; return s })); ways.forEach((l, i) => { l.n = i })
+  await turn()
   HOMES.forEach(([gate, need, floors, , outline], home) => {
     for (let k = 0; k < need; k++) {
       const floor = Math.floor(floors * (0.2 + 0.72 * (k + r(0.1, 0.9)) / need)), way = ways[home]
@@ -61,6 +63,7 @@ export function createFleet(calm) {
   const day = GATES.map((_, gate) => ({ i: robots.length + gate, gate, day: true, end: WAIT[gate][0], aside: WAIT[gate][1], turn: 0, mine: robots.filter(b => b.gate === gate).filter((b, i, l) => l.findIndex(c => c.way === b.way) === i && b.way.long > 3).sort((a, b) => a.i * 7 % 11 - b.i * 7 % 11) }))
   const all = [...robots, ...day], open = bands(orders), gates = GATES.map(([x, z], i) => { const w = robots.find(b => b.gate === i).way.at(0, {}); return { x, z, hx: w.hx, hz: w.hz, lift: spring(3.6, 0.5), tall: spring(1.7, 0.4), pile: [], first: robots.filter(b => b.gate === i).sort((a, b) => b.stop - a.stop) } })
   const paint = stuff('card', { color: '#ffffff', shaded: true }), mesh = (g, n, shadow) => { const m = new THREE.InstancedMesh(g, paint, n); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; object.add(m); return m }, shape = robotShape()
+  await turn()
   const piles = mesh(robotShape(false), robots.length, true), out = mesh(shape, all.length, false), flags = mesh(flagShape(), all.length + 4, false)
   const spots = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blot(), all.length); spots.frustumCulled = false; spots.renderOrder = 1; object.add(spots, open.mesh) // those that drive have no real shadow: it would have to be worked out again in every frame
   let dinner = false, awake = false, near = false

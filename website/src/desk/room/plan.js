@@ -1,6 +1,5 @@
 // The room in numbers. It is a studio under the roof, built like an architect's model and sawn open towards the visitor:
 // the left end and the front are cuts; the right wall is cut low in front, so that the sun and the eye get in.
-import * as THREE from 'three'
 import { FLOOR, WALL } from '../layout.js'
 
 export const ROOM = {
@@ -26,7 +25,7 @@ export const slim = (w, h) => w / h < 0.72
 
 /** Outermost corners of the model, for the camera. */
 export const CORNERS = (() => {
-  const out = [], low = FLOOR - R.plank - R.slab, V = (...p) => out.push(new THREE.Vector3(...p))
+  const out = [], low = FLOOR - R.plank - R.slab, V = (...p) => out.push(p)
   for (const x of [R.left, R.right + R.wall]) {
     for (const z of [R.back - R.wall, R.front]) V(x, low, z)
     for (const z of [R.back - R.wall, R.eave]) V(x, ceiling(z) + R.roof, z)
